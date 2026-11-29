@@ -1064,7 +1064,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v20';
+const APP_V='v21';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1481,6 +1481,13 @@ function calPoint(who,id){
   const h=exHistory(CX(),who,id),first=h.length?addDays(h[h.length-1].iso,-1):today();
   return {iso:(p.calAt&&p.calAt<first)?p.calAt:first,v:maxOf(p,ref).kg,start:true,def:true};
 }
+const RANGES=[['3','3M'],['6','6M'],['12','12M'],['max','Max']];
+function rangeBar(){return '<div class="chips full" style="--n:4">'+RANGES.map(function(r){return '<button class="chip" data-act="prange" data-val="'+r[0]+'" aria-pressed="'+((S.range||'max')===r[0])+'">'+r[1]+'</button>';}).join('')+'</div>';}
+function inRange(a){
+  const r=S.range||'max';if(r==='max')return a;
+  const d=new Date(parseISO(today()).getTime());d.setUTCMonth(d.getUTCMonth()-(+r));
+  const cut=fromUTC(d);return a.filter(function(p){return p.iso>=cut;});
+}
 function pStrength(who,c){
   const exm=exMap(c),logged={};
   Object.keys(c.logs[who]).forEach(function(iso){(c.logs[who][iso].entries||[]).forEach(function(e){logged[e.ex]=(logged[e.ex]||0)+1;});});
@@ -1496,7 +1503,7 @@ function pStrength(who,c){
   let h='<div class="chips">'+ids.map(function(id){return '<button class="chip" data-act="pex" data-id="'+id+'" aria-pressed="'+(id===sel)+'">'+esc(exm[id].name.replace(/ \(.*\)/,''))+'</button>';}).join('')+'</div>';
   h+='<div class="card stack"><div class="set-hd"><span><b>'+esc(ex.name)+'</b><span>'+(mode==='e1rm'?'Estimated one-rep max from your best set each day':'Best reps in a set each day')+(cp&&mode==='e1rm'?(cp.def?' · dotted grey dot is a novice estimate':' · hollow dot is your calibration'):'')+'</span></span></div>';
   if(ser.length){
-    h+=lineChart(ser,{label:ex.name+' trend',fmt:function(v){return String(Math.round(v));}});
+    h+=rangeBar()+lineChart(inRange(ser),{label:ex.name+' trend',fmt:function(v){return String(Math.round(v));}});
     const last=ser[ser.length-1],best=Math.max.apply(null,ser.map(function(p){return p.v;}));
     const cut=addDays(last.iso,-28),older=ser.filter(function(p){return p.iso<=cut;});
     const base=older.length?older[older.length-1].v:null,diff=base!=null?last.v-base:null;
@@ -1524,7 +1531,7 @@ function pWeight(who,c){
   let h='<div class="card stack"><div class="label">Weekly weigh-in</div><div class="two">'+stp('Today (kg)','wt',S.wt,.1)+'<div style="display:flex;align-items:flex-end"><button class="btn block" data-act="save-weight" style="height:48px">Save</button></div></div></div>';
   if(!tr)return h+'<div class="note">Weigh in once a week, first thing in the morning is steadiest. The trend (not a single day) is what the Kitchen Table will use for portion sizes later.</div>';
   const ser=tr.series;
-  h+='<div class="card stack">'+lineChart(ser.map(function(p){return {iso:p.iso,v:p.v};}),{trend:ser.map(function(p){return {iso:p.iso,v:p.t};}),label:'Body weight',fmt:function(v){return v.toFixed(1);}})+'<div class="kpis"><div class="kpi"><b>'+tr.last+'</b><span>last (kg)</span></div><div class="kpi"><b>'+tr.trend+'</b><span>trend (kg)</span></div><div class="kpi"><b>'+(tr.perWeek==null?'–':(tr.perWeek>0?'+':'')+tr.perWeek)+'</b><span>kg / week</span></div></div></div>';
+  h+='<div class="card stack">'+rangeBar()+lineChart(inRange(ser).map(function(p){return {iso:p.iso,v:p.v};}),{trend:inRange(ser).map(function(p){return {iso:p.iso,v:p.t};}),label:'Body weight',fmt:function(v){return v.toFixed(1);}})+'<div class="kpis"><div class="kpi"><b>'+tr.last+'</b><span>last (kg)</span></div><div class="kpi"><b>'+tr.trend+'</b><span>trend (kg)</span></div><div class="kpi"><b>'+(tr.perWeek==null?'–':(tr.perWeek>0?'+':'')+tr.perWeek)+'</b><span>kg / week</span></div></div></div>';
   h+='<div class="note">Dashed line is the smoothed trend. Day-to-day swings of 1 kg or more are normal.</div>';
   return h;
 }
@@ -1912,6 +1919,7 @@ const ACT={
     });
   },
   segset:function(el){const ov=el.closest('.overlay');if(ov){setPath(ov._ctx.d,el.dataset.path,el.dataset.val);ov._ctx.render();}},
+  prange:function(el){S.range=el.dataset.val;render(true);},
   segp:function(el){S.ptab=el.dataset.val;render(true);},
   segme:function(el){S.me=el.dataset.val;lsSet('gym-me',S.me);S.who=S.me;render(true);},
   segpref:function(el){const p=el.dataset.path.split('.');S.profiles[p[0]][p[1]]=el.dataset.val;changed();render(true);},
