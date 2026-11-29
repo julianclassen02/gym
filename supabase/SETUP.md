@@ -1,0 +1,13 @@
+# Gym reminders: Supabase setup
+
+Same Supabase project as Kitchen Table. The VAPID secrets are already there.
+
+1. **SQL.** SQL Editor > New query. Paste `setup.sql`, replace `YOUR-PROJECT-REF` and `YOUR-ANON-KEY`, Run. This also fixes the sync permission on `gym_docs`.
+2. **Function.** Edge Functions > Deploy a new function > Via Editor. Name it exactly `gym-reminders`, file `index.ts`, paste `functions/gym-reminders/index.ts`, turn **Verify JWT off**, Deploy.
+3. **Each phone.** Open the gym app from the Home Screen icon > gear > Reminders > Turn on, then Send a test.
+
+What it sends (Europe/London time, once a day each):
+- 15 minutes before a planned gym session or run: "Gym at 17:30 · Full body A. Tap to start logging." Skipped if the session is already logged.
+- 07:30 to 10:00: a weigh-in nudge when no weight has been logged for 7 days.
+
+Check without sending: `https://YOUR-PROJECT-REF.supabase.co/functions/v1/gym-reminders?dry=1` (with the anon key in the headers).

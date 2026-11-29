@@ -30,3 +30,6 @@ grant select, insert, update, delete on public.gym_docs to anon;
 - Shifts are read from Kitchen Table's `kt_docs` table with the same household code. Edits made in the gym app are written back in the same shape.
 - Gym data (calibration, logs, weigh-ins, edited session times) lives in `gym_docs`.
 - The row `link` in `gym_docs` holds the signals Kitchen Table can read later: weight trend and hard-session days.
+
+## Reminders
+See supabase/SETUP.md for the one-time Supabase setup (SQL, the gym-reminders function, turning it on per phone).
