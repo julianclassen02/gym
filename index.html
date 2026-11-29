@@ -1111,7 +1111,8 @@ function syRemove(k){
 }
 function syReq(path,opt){
   const c=SY.cfg;opt=opt||{};
-  const hd={apikey:c.key,Authorization:'Bearer '+c.key};
+  // New-style sb_publishable_ keys are not JWTs and must only go in the apikey header; old eyJ… keys also go in Authorization
+  const hd={apikey:c.key};if(!/^sb_/.test(c.key))hd.Authorization='Bearer '+c.key;
   Object.keys(opt.headers||{}).forEach(function(h){hd[h]=opt.headers[h];});
   let base=c.url;try{base=new URL(c.url).origin;}catch(e){}
   return fetch(base+'/rest/v1/'+path,{method:opt.method||'GET',headers:hd,body:opt.body}).then(function(r){
