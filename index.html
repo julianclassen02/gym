@@ -1029,7 +1029,7 @@ function dayLog(who,iso,create){
   if(d)d.entries=d.entries||[];
   return d;
 }
-function cleanLog(who,iso){const d=S.logs[who][iso];if(d&&!d.entries.length&&!(d.runs&&d.runs.length))delete S.logs[who][iso];}
+function cleanLog(who,iso){const d=S.logs[who][iso];if(d&&!d.entries.length&&!d.finished&&!(d.runs&&d.runs.length))delete S.logs[who][iso];}
 function weighSeries(who){
   const w=S.weigh[who]||{};
   const pts=Object.keys(w).sort().map(function(k){return {iso:k,v:+w[k]};}).filter(function(p){return p.v>0;});
@@ -1064,7 +1064,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v16';
+const APP_V='v17';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1334,7 +1334,7 @@ function vSetup(){
 // ---- week ----
 function weekBase(){return addDays(mondayISO(today()),S.weekOff*7);}
 function isDone(who,iso,r){
-  const d=S.logs[who][iso];if(!d||r.kind!=='gym')return false;
+  const d=S.logs[who][iso];if(!d||r.kind!=='gym')return false;if(d.finished)return true;
   const wo=buildWorkout(CX(),who,r);
   return wo.exercises.length>0&&wo.exercises.every(function(e){return d.entries.some(function(x){return x.ex===e.ex.id;});});
 }
@@ -1401,9 +1401,7 @@ function logDefaults(c,who,ex,pe){
   const sl=suggestLoad(c,who,ex,pe.lo+1);
   return {w:sl?sl.kg:0,r:ex.unit==='sec'?pe.lo:pe.lo+1};
 }
-function chkRow(on,id,title,sub){
-  return '<div class="chk"><button class="box'+(on?' on':'')+'" data-act="'+(on?'untick':'tick')+'" data-ex="'+id+'" aria-label="'+(on?'Mark not done':'Mark done')+'"><i>'+(on?'✓':'')+'</i></button><button class="chk-main" data-act="log-ex" data-ex="'+id+'"><b>'+esc(title)+'</b><small>'+esc(sub)+'</small></button></div>';
-}
+function setsDone(dl,id){return dl.entries.filter(function(e){return e.ex===id;}).reduce(function(t,e){return t+(+e.n||1);},0);}
 function vLog(){
   S.logDate=today();
   const who=S.who,iso=S.logDate,c=CX(),dl=dayLog(who,iso,false)||{entries:[]};
@@ -1413,17 +1411,22 @@ function vLog(){
     h+='<div class="card stack"><div class="label">Workout today</div><div class="chips" style="flex-wrap:wrap;overflow:visible">'+presetList(c).map(function(p){return '<button class="chip" data-act="start-preset" data-id="'+p.id+'">'+esc(p.name)+'</button>';}).join('')+'</div></div>';
     return h+'</div>';
   }
-  const wo=buildWorkout(c,who,r),done={};
-  dl.entries.forEach(function(e){done[e.ex]=1;});
-  const todo=wo.exercises.filter(function(e){return !done[e.ex.id];});
+  const wo=buildWorkout(c,who,r),fin=!!dl.finished,ox=S.openEx||(S.openEx={});
   h+='<h3 style="font-size:22px;padding:2px 4px">'+esc(wo.title)+'</h3>';
-  if(todo.length)h+='<div class="card" style="padding:0 14px">'+todo.map(function(e){
-    const df=logDefaults(c,who,e.ex,e),sec=e.ex.unit==='sec';
-    return chkRow(false,e.ex.id,e.ex.name,e.sets+' × '+(sec?e.lo+'–'+e.hi+' s':(e.lo===e.hi?e.lo:e.lo+'–'+e.hi))+(df.w>0?' · '+df.w+' kg':''));
-  }).join('')+'</div>';
-  const seen={},doneRows=[];
-  dl.entries.forEach(function(e){if(!seen[e.ex]){seen[e.ex]=1;doneRows.push(e);}});
-  if(doneRows.length)h+='<details class="dd"><summary><span>Completed</span><span class="small muted">'+doneRows.length+'</span></summary><div class="ddb" style="padding:0;gap:0">'+doneRows.map(function(e){return chkRow(true,e.ex,exName(e.ex),setLine(e));}).join('')+'</div></details>';
+  const anyOpen=wo.exercises.some(function(e){return ox[who+e.ex.id];});
+  let first=true;
+  wo.exercises.forEach(function(e){
+    const id=e.ex.id,sec=e.ex.unit==='sec',df=logDefaults(c,who,e.ex,e),n=setsDone(dl,id),rows=Math.max(e.sets,n);
+    const lab=(df.w>0?df.w+' kg · ':'')+df.r+(sec?' s':' reps');
+    const open=ox[who+id]||(!anyOpen&&first&&!n);first=false;
+    h+='<details class="dd" data-ex="'+id+'"'+(open?' open':'')+'><summary><span>'+esc(e.ex.name)+'<br><small class="muted" style="font-weight:400;font-size:13px">'+esc(lab)+'</small></span><span class="small muted">'+Math.min(n,rows)+'/'+rows+'</span></summary><div class="ddb" style="padding:0;gap:0">';
+    for(let k=1;k<=rows;k++){
+      const on=k<=n;
+      h+='<div class="chk"><button class="box'+(on?' on':'')+'" data-act="'+(on?'untick':'tick')+'" data-ex="'+id+'" data-k="'+k+'" aria-label="Set '+k+'"><i>'+(on?'✓':'')+'</i></button><span class="chk-main" style="padding:10px 0"><b>Set '+k+'</b></span><span class="small muted" style="padding-right:6px">'+esc(lab)+'</span></div>';
+    }
+    h+='</div></details>';
+  });
+  h+='<button class="btn block'+(fin?' ghost':'')+'" data-act="finish">'+(fin?'Workout finished ✓':'Finish workout')+'</button>';
   return h+'</div>';
 }
 
@@ -1787,15 +1790,6 @@ function newCustom(name,m,equip){
   S.custom[id]={id:id,name:name,equip:equip||'gym',pat:'custom',pri:[m],sec:[],custom:true};
   return id;
 }
-function openLogEx(id){
-  const who=S.who,iso=today(),c=CX(),ex=exMap(c)[id],q=recOf(iso,who);
-  const wo=q.r.kind==='gym'?buildWorkout(c,who,q.r):null,pe=wo&&wo.exercises.find(function(e){return e.ex.id===id;});
-  const dl=dayLog(who,iso,false),cur=dl&&dl.entries.find(function(e){return e.ex===id;});
-  const base=pe||{lo:8,hi:12,sets:3},df=cur?{w:cur.w,r:cur.r,n:cur.n||1}:Object.assign(logDefaults(c,who,ex,base),{n:base.sets}),sec=ex.unit==='sec';
-  openSheet({title:ex.name,ctx:{id:id,d:{w:String(df.w||0),r:String(df.r),n:String(df.n)}},
-    body:function(c){return '<div class="two">'+stp('Weight (kg)','w',c.d.w,2.5)+stp(sec?'Seconds':'Reps','r',c.d.r,sec?5:1)+'</div>'+stp('Sets','n',c.d.n,1);},
-    foot:function(){return '<button class="btn ghost" data-act="close">Cancel</button><button class="btn" data-act="log-save">Save</button>';}});
-}
 function openPreset(id){
   const c=CX(),cur=id?getPreset(c,id):null;
   const d=cur?clone(cur):{id:'u_'+uid(),name:'',exercises:[]};
@@ -1855,22 +1849,26 @@ const ACT={
     const wo=q.r.kind==='gym'?buildWorkout(c,who,q.r):null,pe=wo&&wo.exercises.find(function(e){return e.ex.id===id;});
     if(!ex||!pe)return;
     const df=logDefaults(c,who,ex,pe),d=dayLog(who,iso,true);
-    d.entries.push({id:uid(),ex:id,w:df.w,r:df.r,n:pe.sets,t:Date.now()});
+    d.entries.push({id:uid(),ex:id,w:df.w,r:df.r,n:1,t:Date.now()});
+    delete d.finished;(S.openEx=S.openEx||{})[who+id]=true;
     changed();render(true);
   },
   untick:function(el){
-    const d=dayLog(S.who,today(),false);
-    if(d){d.entries=d.entries.filter(function(e){return e.ex!==el.dataset.ex;});cleanLog(S.who,today());}
-    changed();render(true);
+    const who=S.who,iso=today(),d=dayLog(who,iso,false),id=el.dataset.ex;if(!d)return;
+    let drop=setsDone(d,id)-(+el.dataset.k-1);
+    for(let i=d.entries.length-1;i>=0&&drop>0;i--){
+      const e=d.entries[i];if(e.ex!==id)continue;
+      const n=+e.n||1;
+      if(n<=drop){drop-=n;d.entries.splice(i,1);}else{e.n=n-drop;drop=0;}
+    }
+    delete d.finished;(S.openEx=S.openEx||{})[who+id]=true;
+    cleanLog(who,iso);changed();render(true);
   },
-  'log-ex':function(el){openLogEx(el.dataset.ex);},
-  'log-save':function(el){
-    const c=el.closest('.overlay')._ctx,who=S.who,d=dayLog(who,today(),true);
-    const old=d.entries.find(function(e){return e.ex===c.id;});
-    const r=num(c.d.r);if(!(r>0)){toast('Add the reps');return;}
-    d.entries=d.entries.filter(function(e){return e.ex!==c.id;});
-    d.entries.push({id:old?old.id:uid(),ex:c.id,w:num(c.d.w),r:r,n:Math.max(1,Math.round(num(c.d.n))||1),t:old?old.t:Date.now()});
-    changed();closeSheet(el);render(true);
+  finish:function(){
+    const who=S.who,d=dayLog(who,today(),true);
+    if(d.finished)delete d.finished;else d.finished=true;
+    if(!d.finished&&!d.entries.length)cleanLog(who,today());
+    changed();render(true);
   },
   'start-preset':function(el){
     const who=S.who,iso=today();S.sched[iso]=S.sched[iso]||{};
@@ -1975,6 +1973,7 @@ document.addEventListener('change',function(e){
   if(el.dataset&&el.dataset.bind&&(el.type==='checkbox'||el.tagName==='SELECT'))bindVal(el,el.type==='checkbox'?el.checked:el.value);
   if(el.dataset&&el.dataset.tsave){const ov=el.closest('.overlay');if(ov){bindVal(el,el.value);if(ov._ctx.d.start==null)ov._ctx.d.start=$('#tm-s',ov).value;if(ov._ctx.d.end==null)ov._ctx.d.end=$('#tm-e',ov).value;saveTimeFrom(ov);}}
 });
+document.addEventListener('toggle',function(e){const d=e.target;if(d&&d.matches&&d.matches('details[data-ex]')){(S.openEx=S.openEx||{})[S.who+d.dataset.ex]=d.open;}},true);
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&layer.lastElementChild)layer.lastElementChild.remove();});
 
 function init(){
