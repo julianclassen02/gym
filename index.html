@@ -1064,7 +1064,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v17';
+const APP_V='v18';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1404,8 +1404,9 @@ function logDefaults(c,who,ex,pe){
 function setsDone(dl,id){return dl.entries.filter(function(e){return e.ex===id;}).reduce(function(t,e){return t+(+e.n||1);},0);}
 function vLog(){
   S.logDate=today();
+  S.who=me();
   const who=S.who,iso=S.logDate,c=CX(),dl=dayLog(who,iso,false)||{entries:[]};
-  let h='<div class="stack">'+whoChips(who,'logwho',false);
+  let h='<div class="stack">';
   const W=planWeek(S,c,mondayISO(iso)),day=W.plan.find(function(x){return x.iso===iso;}),r=day&&day[who];
   if(!r||r.kind!=='gym'){
     h+='<div class="card stack"><div class="label">Workout today</div><div class="chips" style="flex-wrap:wrap;overflow:visible">'+presetList(c).map(function(p){return '<button class="chip" data-act="start-preset" data-id="'+p.id+'">'+esc(p.name)+'</button>';}).join('')+'</div></div>';
@@ -1456,8 +1457,9 @@ function barRow(name,actual,target){
   return '<div class="bar"><span class="nm">'+esc(name)+'</span><div class="tr"><div class="fl '+cls+'" style="width:'+pct.toFixed(1)+'%"></div><i class="tg" style="left:'+tp.toFixed(1)+'%;margin-left:-1px"></i></div><span class="v"><b>'+r1(actual)+'</b> / '+target+'</span></div>';
 }
 function vProgress(){
+  S.who=me();
   const who=S.who,c=CX();
-  let h='<div class="stack">'+whoChips(who,'logwho',false)+seg('ptab',[['sets','Weekly sets'],['strength','Strength'],['weight','Weight']],S.ptab,'','segp');
+  let h='<div class="stack">'+seg('ptab',[['sets','Weekly sets'],['strength','Strength'],['weight','Weight']],S.ptab,'','segp');
   h+=({sets:pSets,strength:pStrength,weight:pWeight})[S.ptab](who,c);
   return h+'</div>';
 }
@@ -1827,7 +1829,7 @@ const ACT={
   shift:function(el){openDay(el.dataset.iso,el.dataset.who);},
   'save-day':function(el){saveDay(el.closest('.overlay')._ctx);},
   rec:function(el){openRec(el.dataset.iso,el.dataset.who);},
-  'rec-log':function(el){const c=el.closest('.overlay')._ctx;S.who=c.d.who;S.logDate=today();S.draft={ex:null,w:'',r:''};S.tab='log';$$('.overlay').forEach(function(o){o.remove();});render();},
+  'rec-log':function(el){const c=el.closest('.overlay')._ctx;S.logDate=today();S.draft={ex:null,w:'',r:''};S.tab='log';$$('.overlay').forEach(function(o){o.remove();});render();},
   weigh:function(){openWeigh();},
   'save-weight':function(el){
     const v=num(S.wt);if(!(v>25&&v<250)){toast('Enter a weight in kg');return;}
