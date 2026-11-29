@@ -1077,7 +1077,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v24';
+const APP_V='v25';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1817,9 +1817,6 @@ function openRec(iso,who){
       if(r.kind==='gym'){
         const wo=buildWorkout(cx,w,r);
         h+='<div class="card" style="padding:4px 14px">'+wo.exercises.map(function(e){return exLine(e,w,cx);}).join('')+'</div>';
-      }else if(r.kind==='run'){
-        const b=buildRun(cx,w,r);
-        h+='<div class="card stack">'+b.lines.map(function(l){return '<div>'+esc(l)+'</div>';}).join('')+'</div>';
       }
       if(r.kind==='gym'||r.kind==='run'){
         h+='<div class="card stack"><div class="label">Time</div><div class="two"><div class="field"><label for="tm-s">Start</label><input id="tm-s" class="inp" type="time" step="900" data-bind="start" data-tsave="1" value="'+tmVal(r.from)+'"></div><div class="field"><label for="tm-e">End</label><input id="tm-e" class="inp" type="time" step="900" data-bind="end" data-tsave="1" value="'+tmVal(r.to)+'"></div></div>'
