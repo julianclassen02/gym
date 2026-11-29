@@ -1021,6 +1021,18 @@ function seedWeights(){
   });
   lsSet('gym-seed-w1','1');persistLocal();
 }
+// One-off: finished sessions added by hand to the calendar, only where that day is empty
+const SEED_WO={
+  julian:{'2026-11-09':'Full body A','2026-11-11':'Full body B','2026-11-12':'Full body C','2026-11-17':'Run','2026-11-19':'Run'},
+  viv:{'2026-11-10':'Full body A','2026-11-11':'Full body B','2026-11-19':'Run','2026-11-21':'Full body C','2026-11-22':'Full body A'}
+};
+function seedWorkouts(){
+  if(lsGet('gym-seed-wo1')==='1')return;
+  PEOPLE.forEach(function(w){Object.keys(SEED_WO[w]).forEach(function(d){
+    if(!S.logs[w][d])S.logs[w][d]={entries:[],finished:true,wk:SEED_WO[w][d]};
+  });});
+  lsSet('gym-seed-wo1','1');persistLocal();
+}
 function changed(){persistLocal();syKick();scheduleLink();}
 
 // ---- logs, weigh-ins ----
@@ -1065,7 +1077,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v22';
+const APP_V='v23';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -2043,7 +2055,7 @@ document.addEventListener('toggle',function(e){const d=e.target;if(d&&d.matches&
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&layer.lastElementChild)layer.lastElementChild.remove();});
 
 function init(){
-  loadLocal();seedWeights();syStart();
+  loadLocal();seedWeights();seedWorkouts();syStart();
   S.who=me();
   render();
   scheduleLink();
