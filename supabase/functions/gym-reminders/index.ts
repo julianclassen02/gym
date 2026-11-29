@@ -1,7 +1,7 @@
 // Gym: phone reminders. Runs every 5 minutes (pg_cron) and sends, at most once a day each:
 //  - "Start logging" 15 minutes before a planned gym session or run
-//  - a daily weigh-in nudge: sent as soon as the phone's alarm is stopped (an iPhone Shortcut calls ?weigh=1&who=...),
-//    or at 09:00 as a fallback, and only until a weight has been logged that day
+//  - a daily weigh-in nudge: queued when the phone's alarm is stopped (an iPhone Shortcut calls ?weigh=1&who=...&delay=20)
+//    and sent that many minutes later, or at 09:00 as a fallback, and only until a weight has been logged that day
 // It reads the plan the app saves in gym_docs ("link"), so it follows whatever the app shows.
 import webpush from "npm:web-push@3.6.7";
 
@@ -103,22 +103,40 @@ Deno.serve(async (req) => {
         continue;
       }
       const k = (x) => encodeURIComponent(x);
-      // Shortcut hook: the alarm was just stopped, so send the weigh-in now (once a day, and not if already weighed)
+      const claimSlot = async (who, kind, at) => {
+        const body = { household: home, day: now.iso, who: who, kind: kind };
+        if (at) body.sent_at = at;
+        const c = await fetch(SB + "/rest/v1/gym_push_log?on_conflict=household,day,who,kind", {
+          method: "POST", headers: Object.assign({}, H, { Prefer: "resolution=ignore-duplicates,return=representation" }), body: JSON.stringify(body),
+        });
+        return c.ok ? (await c.json()).length > 0 : false;
+      };
+      const weighedToday = async (who) => {
+        const r = await rest("gym_docs?select=data&household=eq." + k(home) + "&k=eq." + k("w:" + who));
+        return !!(r[0] && r[0].data && r[0].data[now.iso] > 0);
+      };
+      const sendWeigh = async (who) => {
+        if (await weighedToday(who)) return 0;
+        if (!(await claimSlot(who, "weigh"))) return 0;
+        return await pushTo(mine.filter((s) => s.who === who), { title: "Weigh-in", body: "Good morning. Time to weigh in.", url: "./#weigh", tag: "gym-weigh" });
+      };
+      // Shortcut hook: the alarm was just stopped. Queue the weigh-in for ?delay= minutes later (default 0 = now).
       if (url.searchParams.get("weigh") === "1") {
         const who = url.searchParams.get("who");
-        const rows = await rest("gym_docs?select=k,data&household=eq." + k(home) + "&k=like.w:*&limit=50");
-        const w = (rows.find((r) => r.k === "w:" + who) || { data: {} }).data || {};
-        const row = { home: home, weigh: true, sent: 0 };
-        if (w[now.iso] > 0) { row.why = "already weighed today"; out.households.push(row); continue; }
-        const claim = await fetch(SB + "/rest/v1/gym_push_log?on_conflict=household,day,who,kind", {
-          method: "POST", headers: Object.assign({}, H, { Prefer: "resolution=ignore-duplicates,return=representation" }),
-          body: JSON.stringify({ household: home, day: now.iso, who: who, kind: "weigh" }),
-        });
-        const claimed = claim.ok ? await claim.json() : [];
-        if (claimed.length) row.sent = await pushTo(mine.filter((s) => s.who === who), { title: "Weigh-in", body: "Good morning. Time to weigh in.", url: "./#weigh", tag: "gym-weigh" });
-        else row.why = "already sent today";
+        const delay = Math.max(0, Math.min(120, parseInt(url.searchParams.get("delay") || "0", 10) || 0));
+        const row = { home: home, weigh: true, who: who, delay: delay, sent: 0 };
+        if (now.min < 4 * 60 || now.min >= 11 * 60) row.why = "outside the morning window";
+        else if (await weighedToday(who)) row.why = "already weighed today";
+        else if (delay === 0) row.sent = await sendWeigh(who);
+        else row.queued = await claimSlot(who, "weigh-wait", new Date(Date.now() + delay * 60000).toISOString());
         out.households.push(row);
         continue;
+      }
+      // queued weigh-ins that are now due
+      const due = await rest("gym_push_log?select=who&household=eq." + k(home) + "&day=eq." + now.iso + "&kind=eq.weigh-wait&sent_at=lte." + k(new Date().toISOString()));
+      for (const d of due) {
+        await sendWeigh(d.who);
+        await rest("gym_push_log?household=eq." + k(home) + "&day=eq." + now.iso + "&who=eq." + d.who + "&kind=eq.weigh-wait", { method: "DELETE" }).catch(() => {});
       }
       const rows = await rest("gym_docs?select=k,data&household=eq." + k(home) +
         "&or=(k.eq.link,k.like.w:*,k.eq.l:julian:" + now.iso + ",k.eq.l:viv:" + now.iso + ")&limit=2000");
