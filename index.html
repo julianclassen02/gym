@@ -1082,7 +1082,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v27';
+const APP_V='v28';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1634,17 +1634,16 @@ function stepRow(label,sub,w,key,min,max,val){
 }
 function settingsBody(){
   let h='';
-  h+='<div class="sect"><div class="set-hd"><span class="ic">📱</span><span><b>This phone belongs to</b></span></div>'+seg('me',PEOPLE.map(function(w){return [w,PN[w]];}),me(),'','segme')+'</div>';
-  PEOPLE.forEach(function(w){
+  [me()].forEach(function(w){
     const p=S.profiles[w];
-    h+='<div class="sect"><div class="set-hd"><span class="ic" style="background:var(--'+who2cls(w)+'-soft);color:var(--'+who2cls(w)+')">'+PN[w][0]+'</span><span><b>'+PN[w]+'</b></span></div>';
-    h+='<button class="btn soft block" data-act="cal" data-who="'+w+'">'+(p.cal?'Update calibration':'Calibrate')+'</button>';
+    h+='<div class="sect"><div class="set-hd"><span class="ic" style="background:var(--'+who2cls(w)+'-soft);color:var(--'+who2cls(w)+')">'+PN[w][0]+'</span><span><b>Edit benchmarks</b></span></div>';
+    h+='<button class="btn soft block" data-act="cal" data-who="'+w+'">'+(p.cal?'Bodyweight and main lifts':'Calibrate')+'</button>';
     h+=stepRow('Gym sessions a week','2 or 3, one hour each',w,'gymN',2,3,p.gymN);
     h+=stepRow('Easy run a week','0 or 1, 30 minutes. Three workouts a week at most.',w,'runN',0,1,p.runN);
     h+='<details class="dd"><summary><span>Weekly set guidelines</span></summary><div class="ddb">'+MUSCLES.map(function(m){return '<div class="tgt"><span>'+m[1]+'</span><span class="stepper"><button data-act="tstep" data-who="'+w+'" data-m="'+m[0]+'" data-d="-1" aria-label="Fewer">−</button><b>'+p.targets[m[0]]+'</b><button data-act="tstep" data-who="'+w+'" data-m="'+m[0]+'" data-d="1" aria-label="More">+</button></span></div>';}).join('')+'</div></details></div>';
   });
   const hl=syHealth();
-  h+='<div class="sect"><div class="set-hd"><span class="ic">⇄</span><span><b>Household sync</b><span>Syncs by itself with Viv and Kitchen Table. Nothing to press.</span></span></div>';
+  h+='<div class="sect"><div class="set-hd"><span class="ic">⇄</span><span><b>Household sync</b></span></div>';
   h+='<div class="syline '+hl+'" data-act="sync-now" role="button" tabindex="0"><i></i><span id="sy-status">'+esc(syLabel())+'</span></div>';
   if(hl==='fix'||hl==='off'){
     h+='<span class="small muted">'+(syPerm()?'Supabase needs one permission on the gym table. In Supabase → SQL Editor run: grant select, insert, update, delete on public.gym_docs to anon;':SY.tableMissing?'The gym table in Supabase is not set up yet. See the README for the one-time SQL.':hl==='off'?'Not connected. Paste the setup link from Kitchen Table below.':'Check the connection below.')+'</span>';
@@ -1658,7 +1657,8 @@ function settingsBody(){
   h+='</div></details></div>';
   h+='<div class="sect"><div class="set-hd"><span class="ic">🔔</span><span><b>Reminders</b></span></div><div class="syline"><i></i><span id="push-status">'+esc(pushStatus())+'</span></div><div class="row-actions"><button class="btn sm" data-act="push-on">Turn on</button><button class="btn sm ghost" data-act="push-test">Send a test</button></div></div>';
   h+='<div class="sect"><div class="set-hd"><span class="ic">💾</span><span><b>Backup</b><span>Copies all gym data to the clipboard as JSON.</span></span></div><button class="btn sm ghost" data-act="backup">Copy backup</button></div>';
-  h+='<p class="small muted" style="text-align:center">Shifts: tap a name on any day in Week to edit times, holidays and overnight stays. Calendar import stays in Kitchen Table. App version '+APP_V+'.</p>';
+  h+='<div class="sect"><div class="set-hd"><span class="ic">📱</span><span><b>This phone belongs to</b></span></div>'+seg('me',PEOPLE.map(function(w){return [w,PN[w]];}),me(),'','segme')+'</div>';
+  h+='<p class="small muted" style="text-align:center">App version '+APP_V+'</p>';
   return '<div class="stack">'+h+'</div>';
 }
 function openSettings(){
