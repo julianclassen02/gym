@@ -229,6 +229,12 @@ code,.code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12p
 @media (prefers-reduced-motion:reduce){.overlay,.sheet{animation:none}}
 [hidden]{display:none!important}
 
+.syline{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:var(--paper);border:1px solid var(--line);font-size:15px;cursor:pointer}
+.syline i{width:10px;height:10px;border-radius:50%;background:var(--muted);flex:none}
+.syline.ok i{background:var(--good)}
+.syline.wait i{background:var(--accent)}
+.syline.fix i,.syline.off i{background:var(--warn)}
+
 </style>
 </head>
 <body>
@@ -1043,13 +1049,21 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
 const SY={cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
+function syClean(c){
+  if(!c||!c.url||!c.key||!c.code)return null;
+  return {url:String(c.url).trim(),key:String(c.key).replace(/\s+/g,''),code:String(c.code).trim()};
+}
 function syLoad(){
-  try{SY.cfg=JSON.parse(lsGet('gym-sync')||'null');}catch(e){SY.cfg=null;}
+  try{SY.cfg=syClean(JSON.parse(lsGet('gym-sync')||'null'));}catch(e){SY.cfg=null;}
   try{SY.base=JSON.parse(lsGet('gym-sync-base')||'{}')||{};}catch(e){SY.base={};}
-  if(!SY.cfg){
-    // same address as Kitchen Table, so its saved connection can be reused
-    try{const k=JSON.parse(lsGet('kt-sync')||'null');if(k&&k.url&&k.key&&k.code){SY.cfg=k;SY.ktFrom=true;lsSet('gym-sync',JSON.stringify(k));}}catch(e){}
-  }
+  // Kitchen Table lives at the same address, so its working connection always wins over any older saved copy
+  try{
+    const k=syClean(JSON.parse(lsGet('kt-sync')||'null'));
+    if(k){
+      if(SY.cfg&&SY.cfg.code!==k.code){SY.base={};lsDel('gym-sync-base');}
+      SY.cfg=k;SY.ktFrom=true;lsSet('gym-sync',JSON.stringify(k));
+    }
+  }catch(e){}
 }
 function syH(v){const t=JSON.stringify(v);let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return t.length+':'+h;}
 function syItems(){
@@ -1130,7 +1144,7 @@ async function syRun(){
     let rows;
     try{rows=await syReq('gym_docs?select=k,data,updated_at&household=eq.'+code+'&limit=20000');}
     catch(e){
-      if(/PGRST205|gym_docs|404/.test(String(e.message))){SY.tableMissing=true;throw new Error('gym_docs table not created yet');}
+      if(/PGRST205|42P01|could not find the table/i.test(String(e.message))){SY.tableMissing=true;throw new Error('gym_docs table not created yet');}
       throw e;
     }
     SY.tableMissing=false;
@@ -1178,28 +1192,40 @@ async function syRun(){
 function syKick(){if(!SY.cfg)return;clearTimeout(SY.timer);SY.timer=setTimeout(syRun,700);}
 function syLabel(){
   if(!SY.cfg)return 'Not connected';
-  if(SY.tableMissing)return 'Table missing – see below';
+  if(SY.tableMissing)return 'Database setup needed';
+  if(/^error: (401|403)/.test(SY.status))return 'Connection key rejected';
+  if(/^error/.test(SY.status))return 'Offline, will retry on its own';
   if(SY.status==='ok')return 'Synced '+(Date.now()-SY.last<60000?'just now':Math.round((Date.now()-SY.last)/60000)+' min ago')+(SY.ktErr?' · shifts unavailable':'');
-  return SY.status||'Waiting…';
+  return SY.status||'Syncing…';
 }
-function syStart(){
-  syLoad();
-  const m=/^#kt=(.+)$/.exec(location.hash||'');
-  if(m){try{const c=JSON.parse(decodeURIComponent(escape(atob(m[1]))));if(c&&c.url&&c.key&&c.code){lsSet('gym-sync',JSON.stringify(c));SY.cfg=c;SY.base={};lsDel('gym-sync-base');}}catch(e){}
-    try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}}
-  loadKTLocal();
-  if(!SY.cfg)return;
-  syRun();
+// 'ok' | 'wait' | 'fix' (needs the person to do something)
+function syHealth(){
+  if(!SY.cfg)return 'off';
+  if(SY.tableMissing||/^error: (401|403)/.test(SY.status))return 'fix';
+  if(/^error/.test(SY.status))return 'wait';
+  return SY.status==='ok'?'ok':'wait';
+}
+let syTimersOn=false;
+function syTimers(){
+  if(syTimersOn)return;syTimersOn=true;
   setInterval(function(){if(!document.hidden)syRun();},20000);
   document.addEventListener('visibilitychange',function(){if(!document.hidden)syRun();});
   window.addEventListener('online',syRun);
 }
-const SQL_SETUP="create table gym_docs (\n  household text not null,\n  k text not null,\n  data jsonb not null,\n  updated_at timestamptz not null default now(),\n  primary key (household, k)\n);\nalter table gym_docs enable row level security;\ncreate policy \"anon all\" on gym_docs for all to anon using (true) with check (true);";
+function syStart(){
+  syLoad();
+  const m=/^#kt=(.+)$/.exec(location.hash||'');
+  if(m){try{const c=syClean(JSON.parse(decodeURIComponent(escape(atob(m[1])))));if(c){lsSet('gym-sync',JSON.stringify(c));SY.cfg=c;SY.base={};lsDel('gym-sync-base');}}catch(e){}
+    try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}}
+  loadKTLocal();
+  if(!SY.cfg)return;
+  syTimers();syRun();
+}
 
 // ---- shifts: write back in Kitchen Table's shape so both apps stay in step ----
 function putShift(date,julian,viv){
   const doc={date:date};if(julian)doc.julian=julian;if(viv)doc.viv=viv;
-  const empty=(!julian||julian.state==='off')&&!viv;
+  const empty=(!julian||(julian.state==='off'&&!julian.title))&&!viv;
   if(empty){delete S.shifts[date];S.shiftPending[date]=null;}
   else{S.shifts[date]=doc;S.shiftPending[date]=doc;}
   persistLocal();
@@ -1297,8 +1323,8 @@ function shiftTile(a,who,iso){
 function vWeek(){
   const base=weekBase(),c=CX(),W=planWeek(S,c,base),t=today(),m=me();
   let h='<div class="stack">';
-  if(SY.cfg&&SY.tableMissing)h+='<div class="banner"><b>One-time Supabase step</b><br>Your gym data has nowhere to sync yet. Run the SQL under Me → Sync, then it connects by itself.<br><button class="btn sm" data-act="tab" data-tab="me">Show SQL</button></div>';
-  if(!SY.cfg&&!Object.keys(S.shifts).length)h+='<div class="banner info"><b>No shifts yet.</b> Open Me → Sync to connect to Kitchen Table\'s shifts, or tap a day to add them here.</div>';
+  if(SY.cfg&&syHealth()==='fix')h+='<div class="banner"><b>Sync is not working yet.</b> Your data is safe on this phone. <button class="btn sm" data-act="tab" data-tab="me">Open Me</button></div>';
+  if(!SY.cfg&&!Object.keys(S.shifts).length)h+='<div class="banner info"><b>No shifts yet.</b> Open Kitchen Table once on this phone and they appear here, or tap a day to add them.</div>';
   const anyJ=W.days.some(function(d){return S.shifts[d]&&S.shifts[d].julian;});
   if(Object.keys(S.shifts).length&&!anyJ)h+='<div class="banner">No shifts for Julian this week, so he is treated as free. Import them in Kitchen Table, or tap a day to add.</div>';
   PEOPLE.forEach(function(w){if(!S.profiles[w].cal)h+='<div class="banner info">'+PN[w]+' has not calibrated yet, so beginner estimates are used. <button class="btn sm soft" data-act="cal" data-who="'+w+'" style="margin-top:6px">Calibrate '+PN[w]+'</button></div>';});
@@ -1535,15 +1561,17 @@ function vMe(){
     h+='<div class="tgt"><span>Most strength sessions a week</span><span class="stepper"><button data-act="pstep" data-who="'+w+'" data-key="maxStrength" data-d="-1" data-min="2" data-max="6">−</button><b>'+p.maxStrength+'</b><button data-act="pstep" data-who="'+w+'" data-key="maxStrength" data-d="1" data-min="2" data-max="6">+</button></span></div>';
     h+='<details class="dd"><summary><span>Weekly set guidelines</span></summary><div class="ddb">'+MUSCLES.map(function(m){return '<div class="tgt"><span>'+m[1]+'</span><span class="stepper"><button data-act="tstep" data-who="'+w+'" data-m="'+m[0]+'" data-d="-1">−</button><b>'+p.targets[m[0]]+'</b><button data-act="tstep" data-who="'+w+'" data-m="'+m[0]+'" data-d="1">+</button></span></div>';}).join('')+'<span class="small muted">Guidelines for a typical week, not rules. Adjust to how you recover.</span></div></details></div>';
   });
-  // sync
-  h+='<div class="sect"><div class="set-hd"><span class="ic">⇄</span><span><b>Sync &amp; shifts</b><span>Same Supabase project as Kitchen Table. Shifts are read from it; gym data goes to its own table.</span></span></div>';
-  if(SY.cfg){
-    h+='<div class="small"><b>Status:</b> <span id="sy-status">'+esc(syLabel())+'</span>'+(SY.ktFrom?' · using Kitchen Table\'s connection':'')+'</div>';
-    h+='<div class="row-actions"><button class="btn sm soft" data-act="sync-now">Sync now</button><button class="btn sm ghost" data-act="sync-link">Copy setup link for Viv</button><button class="btn sm danger" data-act="sync-off">Disconnect</button></div>';
-  }else{
-    h+='<div class="field"><label for="sy-url">Project URL</label><input id="sy-url" class="inp" placeholder="https://xxxx.supabase.co" autocapitalize="off" autocorrect="off"></div><div class="field"><label for="sy-key">Anon public key</label><input id="sy-key" class="inp" autocapitalize="off" autocorrect="off" placeholder="eyJ…"></div><div class="field"><label for="sy-code">Household code (the same one Kitchen Table uses)</label><input id="sy-code" class="inp" autocapitalize="off" autocorrect="off"></div><button class="btn" data-act="sync-save">Connect</button>';
+  // sync: one quiet line; details only when something needs doing
+  const hl=syHealth();
+  h+='<div class="sect"><div class="set-hd"><span class="ic">⇄</span><span><b>Household sync</b><span>Syncs by itself with Viv and Kitchen Table. Nothing to press.</span></span></div>';
+  h+='<div class="syline '+hl+'" data-act="sync-now" role="button" tabindex="0"><i></i><span id="sy-status">'+esc(syLabel())+'</span></div>';
+  if(hl==='fix'||hl==='off'){
+    h+='<span class="small muted">'+(SY.tableMissing?'The gym table in Supabase is not set up yet. See the setup steps in the README.':hl==='fix'?'Open Kitchen Table once on this phone so the gym app can reuse its connection. If that does not clear it, reconnect below.':'Open Kitchen Table once on this phone and this connects by itself, or enter the details below.')+'</span>';
   }
-  h+='<details class="dd"'+(SY.tableMissing?' open':'')+'><summary><span>One-time Supabase SQL</span></summary><div class="ddb"><span class="small muted">Run this once in Supabase → SQL Editor. It adds a new table. Kitchen Table is not touched.</span><div class="code">'+esc(SQL_SETUP)+'</div><button class="btn sm soft" data-act="copy-sql">Copy SQL</button></div></details></div>';
+  h+='<details class="dd"'+(hl==='off'?' open':'')+'><summary><span>Connection</span></summary><div class="ddb">';
+  h+='<div class="field"><label for="sy-url">Project URL</label><input id="sy-url" class="inp" placeholder="https://xxxx.supabase.co" autocapitalize="off" autocorrect="off" value="'+esc(SY.cfg?SY.cfg.url:'')+'"></div><div class="field"><label for="sy-key">Anon public key</label><input id="sy-key" class="inp" autocapitalize="off" autocorrect="off" placeholder="eyJ…"></div><div class="field"><label for="sy-code">Household code (same as Kitchen Table)</label><input id="sy-code" class="inp" autocapitalize="off" autocorrect="off" value="'+esc(SY.cfg?SY.cfg.code:'')+'"></div><button class="btn sm" data-act="sync-save">Save connection</button>';
+  if(SY.cfg)h+='<div class="row-actions"><button class="btn sm ghost" data-act="sync-link">Copy setup link for Viv</button><button class="btn sm danger" data-act="sync-off">Disconnect</button></div>';
+  h+='</div></details></div>';
   h+='<div class="sect"><div class="set-hd"><span class="ic">💾</span><span><b>Backup</b><span>Copies all gym data to the clipboard as JSON.</span></span></div><button class="btn sm ghost" data-act="backup">Copy backup</button></div>';
   h+='<p class="small muted" style="text-align:center">Shifts: tap a person\'s tile on any day in the Week tab to edit exact times, holidays and overnight stays. Calendar import stays in Kitchen Table.</p>';
   return h+'</div>';
@@ -1951,15 +1979,14 @@ const ACT={
   },
   'plan-clear':function(){confirmBox('Remove this plan? Sessions go back to suggested structures.','Remove',function(){S.plans[S.who]=null;changed();render(true);});},
   'sync-save':function(){
-    const url=$('#sy-url').value.trim(),key=$('#sy-key').value.trim(),code=$('#sy-code').value.trim();
-    if(!url||!key||!code){toast('Fill in all three');return;}
-    const c={url:url,key:key,code:code};lsSet('gym-sync',JSON.stringify(c));SY.cfg=c;SY.base={};lsDel('gym-sync-base');SY.status='';SY.ktFrom=false;
-    syRun();setInterval(function(){if(!document.hidden)syRun();},20000);render(true);toast('Connecting…');
+    const c=syClean({url:$('#sy-url').value,key:$('#sy-key').value||(SY.cfg&&SY.cfg.key)||'',code:$('#sy-code').value});
+    if(!c){toast('Fill in the URL, key and household code');return;}
+    lsSet('gym-sync',JSON.stringify(c));SY.cfg=c;SY.base={};lsDel('gym-sync-base');SY.status='';SY.tableMissing=false;SY.ktFrom=false;
+    syTimers();syRun();render(true);toast('Connecting…');
   },
   'sync-now':function(){syRun();toast('Syncing…');},
   'sync-off':function(){lsDel('gym-sync');lsDel('gym-sync-base');SY.cfg=null;SY.base={};clearTimeout(SY.timer);render(true);toast('Disconnected. Data stays on this device.');},
   'sync-link':function(){const u=location.origin+location.pathname+'#kt='+btoa(unescape(encodeURIComponent(JSON.stringify(SY.cfg))));copyText(u).then(function(){toast('Link copied. Send it to Viv.');});},
-  'copy-sql':function(){copyText(SQL_SETUP).then(function(){toast('SQL copied');});},
   backup:function(){copyText(JSON.stringify({profiles:S.profiles,plans:S.plans,kit:S.kit,custom:S.custom,logs:S.logs,weigh:S.weigh})).then(function(){toast('Backup copied');});}
 };
 function getPath(o,path){return path.split('.').reduce(function(t,k){return t==null?t:t[k];},o);}
