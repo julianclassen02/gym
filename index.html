@@ -1070,7 +1070,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v14';
+const APP_V='v15';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1446,7 +1446,7 @@ function lineChart(pts,o){
   const path=function(a){return a.map(function(p,i){return (i?'L':'M')+X(parseISO(p.iso).getTime()).toFixed(1)+' '+Y(p.v).toFixed(1);}).join(' ');};
   if(o.trend&&o.trend.length>1)s+='<path d="'+path(o.trend)+'" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="4 4"/>';
   if(pts.length>1)s+='<path d="'+path(pts)+'" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>';
-  pts.forEach(function(p){s+='<circle cx="'+X(parseISO(p.iso).getTime()).toFixed(1)+'" cy="'+Y(p.v).toFixed(1)+'" r="'+(p.start?4.5:3.5)+'" fill="'+(p.start?'var(--card)':'var(--accent)')+'" stroke="var(--accent)" stroke-width="2"/>';});
+  pts.forEach(function(p){s+='<circle cx="'+X(parseISO(p.iso).getTime()).toFixed(1)+'" cy="'+Y(p.v).toFixed(1)+'" r="'+(p.def?6:p.start?4.5:3.5)+'" fill="'+(p.start?'var(--card)':'var(--accent)')+'" stroke="'+(p.def?'var(--muted)':'var(--accent)')+'" stroke-width="2"'+(p.def?' stroke-dasharray="2.5 2.5"':'')+'/>';});
   s+='<text x="'+L+'" y="'+(H-5)+'">'+fmtShort(all.slice().sort(function(a,b){return a.iso<b.iso?-1:1;})[0].iso)+'</text><text x="'+(W-R)+'" y="'+(H-5)+'" text-anchor="end">'+fmtShort(all.slice().sort(function(a,b){return a.iso<b.iso?1:-1;})[0].iso)+'</text></svg>';
   return s;
 }
@@ -1472,9 +1472,12 @@ function pSets(who,c){
   return h;
 }
 function calPoint(who,id){
-  const ref=CAL_REF[id],p=S.profiles[who],l=ref&&p.lifts[ref];
+  const ref=CAL_REF[id],p=S.profiles[who];if(!ref)return null;
+  const l=p.lifts[ref];
   if(l&&+l.w>0&&p.calAt)return {iso:p.calAt,v:e1rm(l.w,l.r),start:true};
-  return null;
+  // no manual number: show the novice estimate from bodyweight, dated just before the first logged set
+  const h=exHistory(CX(),who,id),first=h.length?addDays(h[h.length-1].iso,-1):today();
+  return {iso:(p.calAt&&p.calAt<first)?p.calAt:first,v:maxOf(p,ref).kg,start:true,def:true};
 }
 function pStrength(who,c){
   const exm=exMap(c),logged={};
@@ -1489,7 +1492,7 @@ function pStrength(who,c){
   if(!ser.length&&exHistory(c,who,sel).length){ser=repSeries(c,who,sel);mode='reps';}
   else if(cp){ser=[cp].concat(ser.filter(function(p){return p.iso>cp.iso;}));}
   let h='<div class="chips">'+ids.map(function(id){return '<button class="chip" data-act="pex" data-id="'+id+'" aria-pressed="'+(id===sel)+'">'+esc(exm[id].name.replace(/ \(.*\)/,''))+'</button>';}).join('')+'</div>';
-  h+='<div class="card stack"><div class="set-hd"><span><b>'+esc(ex.name)+'</b><span>'+(mode==='e1rm'?'Estimated one-rep max from your best set each day':'Best reps in a set each day')+(cp&&mode==='e1rm'?' · hollow dot is your calibration':'')+'</span></span></div>';
+  h+='<div class="card stack"><div class="set-hd"><span><b>'+esc(ex.name)+'</b><span>'+(mode==='e1rm'?'Estimated one-rep max from your best set each day':'Best reps in a set each day')+(cp&&mode==='e1rm'?(cp.def?' · dotted grey dot is a novice estimate':' · hollow dot is your calibration'):'')+'</span></span></div>';
   if(ser.length){
     h+=lineChart(ser,{label:ex.name+' trend',fmt:function(v){return String(Math.round(v));}});
     const last=ser[ser.length-1],best=Math.max.apply(null,ser.map(function(p){return p.v;}));
@@ -1500,6 +1503,7 @@ function pStrength(who,c){
   }else h+='<p class="muted">Log a set to start the trend.</p>';
   const ns=nextStep(c,who,ex,c.boost[who]);
   if(ns)h+='<div class="note good">'+esc(ns)+'</div>';
+  else if(cp&&cp.def&&!exHistory(c,who,sel).length)h+='<div class="note">A novice estimate from bodyweight. Enter your own in Settings, or log sets and it updates itself.</div>';
   h+='</div>';
   // every logged set for this exercise, newest first
   const hist=exHistory(c,who,sel);
@@ -1598,8 +1602,8 @@ function openCal(who){
     body:function(c){
       const d=c.d,bwN=num(d.bw)||(c.who==='julian'?68:56),est={};
       LIFTS.forEach(function(l){est[l[0]]=r25(bwN*NOVICE[c.who][l[0]]);});
-      let h='<div class="sect"><div class="set-hd"><span class="ic">⚖️</span><span><b>Bodyweight</b><span>First thing in the morning is steadiest.</span></span></div><div class="field"><input inputmode="decimal" data-bind="bw" value="'+esc(d.bw)+'" placeholder="kg" aria-label="Bodyweight in kg"></div></div>';
-      h+='<div class="sect"><div class="set-hd"><span class="ic">🏋️</span><span><b>Main lifts</b><span>A rough max, or a recent hard set: weight and reps (1 rep = a max). Leave blank and a novice estimate from your bodyweight is used.</span></span></div>';
+      let h='<div class="sect"><div class="set-hd"><span class="ic">⚖️</span><span><b>Bodyweight</b></span></div><div class="field"><input inputmode="decimal" data-bind="bw" value="'+esc(d.bw)+'" placeholder="kg" aria-label="Bodyweight in kg"></div></div>';
+      h+='<div class="sect"><div class="set-hd"><span class="ic">🏋️</span><span><b>Main lifts</b></span></div>';
       LIFTS.forEach(function(l){h+='<div class="lift"><span>'+l[1]+'</span><input inputmode="decimal" data-bind="lifts.'+l[0]+'.w" value="'+esc(d.lifts[l[0]].w)+'" placeholder="'+(est[l[0]]?'~'+est[l[0]]+' kg':'kg')+'" aria-label="'+l[1]+' weight"><input inputmode="numeric" data-bind="lifts.'+l[0]+'.r" value="'+esc(d.lifts[l[0]].r)+'" placeholder="× 1" aria-label="'+l[1]+' reps"></div>';});
       h+='</div>';
       return h;
