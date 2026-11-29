@@ -1068,7 +1068,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v11';
+const APP_V='v12';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1372,11 +1372,7 @@ function vWeek(){
 }
 function dayCard(d,c){
   const iso=d.iso,t=today(),dt=parseISO(iso);
-  let pl='';
-  if(d.together)pl=pill('Together','good');
-  else if(d.onlyOne)pl=pill('Only '+PN[d.onlyOne]+' free','warn');
-  else if(d.freeBoth)pl=pill('Both free','plain');
-  else pl=pill('Both busy','plain');
+  const pl=d.together?pill('Together','good'):'';
   let h='<div class="card day'+(iso===t?' today':iso<t?' past':'')+'"><div class="day-head"><b>'+DAYL[dt.getUTCDay()]+'</b><span class="dd8">'+dt.getUTCDate()+' '+MONN[dt.getUTCMonth()]+'</span>'+pl+'</div>';
   h+='<div class="people">'+shiftTile(d.aj,'julian',iso)+shiftTile(d.av,'viv',iso)+'</div>';
   PEOPLE.forEach(function(w){
@@ -1397,11 +1393,11 @@ function setLine(e){
   return (w?e.w+' kg × '+e.r:e.r+(sec?' s':' reps'))+(n>1?' × '+n+' sets':'');
 }
 function vLog(){
+  S.logDate=today();
   const who=S.who,iso=S.logDate,c=CX(),exm=exMap(c),ex=S.draft.ex?exm[S.draft.ex]:null;
   const d=dayLog(who,iso,false)||{entries:[]};
   let h='<div class="stack">';
   h+=whoChips(who,'logwho',false);
-  h+='<div class="wknav"><button class="icon-btn" data-act="logday" data-d="-1" aria-label="Previous day">‹</button><button class="wk-mid" data-act="logtoday"><b>'+(iso===today()?'Today':fmtDate(iso))+'</b><span>'+DAYL[dowOf(iso)]+' '+fmtShort(iso)+'</span></button><button class="icon-btn" data-act="logday" data-d="1" aria-label="Next day">›</button></div>';
   // today's planned session, one tap to start on an exercise
   const W=planWeek(S,c,mondayISO(iso)),day=W.plan.find(function(x){return x.iso===iso;});
   if(day&&day[who].kind==='gym'){
@@ -1709,43 +1705,43 @@ function exLine(e,who,cx){
 }
 function tmVal(m){return pad(Math.floor(m/60))+':'+pad(m%60);}
 function tmParse(v){const m=/^(\d{1,2}):(\d{2})/.exec(String(v||''));return m?(+m[1])*60+(+m[2]):null;}
+function saveTimeFrom(ov){
+  const c=ov._ctx,s0=tmParse(c.d.start),e0=tmParse(c.d.end);
+  if(s0==null||e0==null)return;
+  if(e0<=s0){toast('End must be after the start');return;}
+  const q=recOf(c.iso,c.d.who),targets=q.r.together?PEOPLE:[c.d.who];
+  S.sched[c.iso]=S.sched[c.iso]||{};
+  targets.forEach(function(w){S.sched[c.iso][w]={from:s0,mins:e0-s0};});
+  changed();ov._ctx.render();render(true);
+}
 function recOf(iso,who){const cx=CX(),W=planWeek(S,cx,mondayISO(iso)),day=W.plan.find(function(x){return x.iso===iso;});return {cx:cx,day:day,r:day[who]};}
 function openRec(iso,who){
-  openSheet({title:fmtDate(iso),cls:'tall',ctx:{iso:iso,d:{who:who,edit:false}},
+  openSheet({title:fmtDate(iso),cls:'tall',ctx:{iso:iso,d:{who:who}},
     body:function(c){
       const q=recOf(c.iso,c.d.who),cx=q.cx,day=q.day,w=c.d.who,r=q.r;
       let h='';
       if(day.together)h+=seg('who',PEOPLE.map(function(p){return [p,PN[p]];}),w,who2cls(w));
       const x=recText(r,cx,w);
-      h+='<div><h3 style="font-size:22px">'+esc(x.title)+'</h3><div class="small muted">'+esc(x.sub)+(r.edited?' · changed by you':'')+'</div></div>';
-      if(r.together)h+='<div>'+pill('Together','good')+'</div>';
-      (r.why||[]).forEach(function(t){if(t)h+='<div class="note">'+esc(t)+'</div>';});
-      (r.blocked||[]).forEach(function(t){if(r.why.indexOf(t)<0)h+='<div class="note warn">'+esc(t)+'</div>';});
-      if(r.kind==='gym'||r.kind==='run'){
-        if(c.d.edit){
-          if(c.d.start==null){c.d.start=tmVal(r.from);c.d.mins=String(r.mins);}
-          const s0=tmParse(c.d.start),m0=num(c.d.mins);
-          h+='<div class="card stack"><div class="label">Change time'+(r.together?' (for both of you)':'')+'</div><div class="two"><div class="field"><label for="tm-s">Start</label><input id="tm-s" class="inp" type="time" step="900" data-bind="start" value="'+esc(c.d.start)+'"></div>'+stp('Minutes','mins',c.d.mins,r.kind==='gym'?5:5)+'</div>';
-          if(s0!=null&&(s0<MORN_FROM||s0+m0>EVE_TO))h+='<div class="note warn">Outside your usual '+hm(MORN_FROM)+'–'+hm(EVE_TO)+'. Fine if you want it.</div>';
-          if(s0!=null)h+='<span class="small muted">Ends '+hm(s0+m0)+'</span>';
-          h+='</div>';
-        }else h+='<button class="btn soft block" data-act="edit-time">Change time</button>';
+      h+='<div><h3 style="font-size:22px">'+esc(x.title)+'</h3></div>';
+      if(r.kind!=='gym'&&r.kind!=='run'){
+        (r.why||[]).forEach(function(t){if(t)h+='<div class="note">'+esc(t)+'</div>';});
+        (r.blocked||[]).forEach(function(t){if(r.why.indexOf(t)<0)h+='<div class="note warn">'+esc(t)+'</div>';});
       }
       if(r.kind==='gym'){
         const wo=buildWorkout(cx,w,r);
-        h+='<div class="label">'+esc(wo.title)+'</div>';
-        wo.notes.forEach(function(t){h+='<div class="note good">'+esc(t)+'</div>';});
         h+='<div class="card" style="padding:4px 14px">'+wo.exercises.map(function(e){return exLine(e,w,cx);}).join('')+'</div>';
-        h+='<span class="small muted">A suggested structure. Swap anything in the Log tab.</span>';
       }else if(r.kind==='run'){
         const b=buildRun(cx,w,r);
-        h+='<div class="card stack"><b style="font-family:var(--font-display);font-size:18px">'+esc(b.title)+'</b>'+b.lines.map(function(l){return '<div>'+esc(l)+'</div>';}).join('')+'</div>';
+        h+='<div class="card stack">'+b.lines.map(function(l){return '<div>'+esc(l)+'</div>';}).join('')+'</div>';
+      }
+      if(r.kind==='gym'||r.kind==='run'){
+        h+='<div class="card stack"><div class="label">Time</div><div class="two"><div class="field"><label for="tm-s">Start</label><input id="tm-s" class="inp" type="time" step="900" data-bind="start" data-tsave="1" value="'+tmVal(r.from)+'"></div><div class="field"><label for="tm-e">End</label><input id="tm-e" class="inp" type="time" step="900" data-bind="end" data-tsave="1" value="'+tmVal(r.to)+'"></div></div>'
+          +(r.edited?'<button class="btn sm ghost" data-act="reset-time">Back to suggested time</button>':'')+'</div>';
       }
       return h;
     },
     foot:function(c){
       const r=recOf(c.iso,c.d.who).r;
-      if(c.d.edit)return '<button class="btn ghost" data-act="cancel-time">Cancel</button>'+(r.edited?'<button class="btn danger" data-act="reset-time">Reset</button>':'')+'<button class="btn" data-act="save-time">Save time</button>';
       return '<button class="btn ghost" data-act="close">Close</button>'+(r.kind==='gym'?'<button class="btn" data-act="rec-log">Start logging</button>':'');
     }});
 }
@@ -1821,7 +1817,7 @@ const ACT={
   shift:function(el){openDay(el.dataset.iso,el.dataset.who);},
   'save-day':function(el){saveDay(el.closest('.overlay')._ctx);},
   rec:function(el){openRec(el.dataset.iso,el.dataset.who);},
-  'rec-log':function(el){const c=el.closest('.overlay')._ctx;S.who=c.d.who;S.logDate=c.iso;S.draft={ex:null,w:'',r:''};S.tab='log';$$('.overlay').forEach(function(o){o.remove();});render();},
+  'rec-log':function(el){const c=el.closest('.overlay')._ctx;S.who=c.d.who;S.logDate=today();S.draft={ex:null,w:'',r:''};S.tab='log';$$('.overlay').forEach(function(o){o.remove();});render();},
   weigh:function(){openWeigh();},
   'save-weight':function(el){
     const v=num(S.wt);if(!(v>25&&v<250)){toast('Enter a weight in kg');return;}
@@ -1829,8 +1825,6 @@ const ACT={
     S.weigh[who][today()]=r1(v);S.profiles[who].bw=r1(v);changed();closeSheet(el);render(true);toast('Weight saved');
   },
   logwho:function(el){S.who=el.dataset.val;render(true);},
-  logday:function(el){S.logDate=addDays(S.logDate,+el.dataset.d);render(true);},
-  logtoday:function(){S.logDate=today();render(true);},
   prefill:function(el){selectEx(el.dataset.ex);render(true);},
   'pick-ex':function(){openPicker(function(id){selectEx(id);render(true);});},
   'pick-choose':function(el){const ov=el.closest('.overlay'),cb=ov._ctx.cb;closeSheet(el);if(cb)cb(el.dataset.id);},
@@ -1880,20 +1874,10 @@ const ACT={
     if(parts[0]==='draft')root[key]=nv;else setPath(root,key,nv);
     refresh(el);
   },
-  'edit-time':function(el){const ov=el.closest('.overlay');ov._ctx.d.edit=true;ov._ctx.d.start=null;ov._ctx.render();},
-  'cancel-time':function(el){const ov=el.closest('.overlay');ov._ctx.d.edit=false;ov._ctx.render();},
-  'save-time':function(el){
-    const c=el.closest('.overlay')._ctx,q=recOf(c.iso,c.d.who),s0=tmParse(c.d.start),m=Math.round(num(c.d.mins));
-    if(s0==null||!(m>=10&&m<=240)){toast('Check the start time and minutes');return;}
-    const who=c.d.who,targets=q.r.together?PEOPLE:[who];
-    S.sched[c.iso]=S.sched[c.iso]||{};
-    targets.forEach(function(w){S.sched[c.iso][w]={from:s0,mins:m};});
-    changed();c.d.edit=false;closeSheet(el);render(true);toast('Time saved');
-  },
   'reset-time':function(el){
     const c=el.closest('.overlay')._ctx,q=recOf(c.iso,c.d.who),targets=q.r.together?PEOPLE:[c.d.who];
     if(S.sched[c.iso]){targets.forEach(function(w){delete S.sched[c.iso][w];});if(!Object.keys(S.sched[c.iso]).length)delete S.sched[c.iso];}
-    changed();c.d.edit=false;closeSheet(el);render(true);toast('Back to the suggested time');
+    changed();closeSheet(el);render(true);toast('Back to the suggested time');
   },
   'sync-save':function(){
     const lk=($('#sy-link').value||'').trim();
@@ -1932,6 +1916,7 @@ document.addEventListener('input',function(e){
 document.addEventListener('change',function(e){
   const el=e.target;
   if(el.dataset&&el.dataset.bind&&(el.type==='checkbox'||el.tagName==='SELECT'))bindVal(el,el.type==='checkbox'?el.checked:el.value);
+  if(el.dataset&&el.dataset.tsave){const ov=el.closest('.overlay');if(ov){bindVal(el,el.value);if(ov._ctx.d.start==null)ov._ctx.d.start=$('#tm-s',ov).value;if(ov._ctx.d.end==null)ov._ctx.d.end=$('#tm-e',ov).value;saveTimeFrom(ov);}}
 });
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&layer.lastElementChild)layer.lastElementChild.remove();});
 
