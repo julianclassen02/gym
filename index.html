@@ -1064,7 +1064,8 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const SY={cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
+const APP_V='v6';
+const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
   return {url:String(c.url).trim(),key:String(c.key).replace(/\s+/g,''),code:String(c.code).trim()};
@@ -1087,7 +1088,7 @@ function syLoad(){
     const k=syClean(JSON.parse(lsGet('kt-sync')||'null'));
     if(k){
       if(SY.cfg&&SY.cfg.code!==k.code){SY.base={};lsDel('gym-sync-base');}
-      SY.cfg=k;SY.ktFrom=true;lsSet('gym-sync',JSON.stringify(k));
+      SY.cfg=k;SY.auth=null;SY.ktFrom=true;lsSet('gym-sync',JSON.stringify(k));
     }
   }catch(e){}
 }
@@ -1125,16 +1126,25 @@ function syRemove(k){
   else if(p[0]==='plan')S.plans[p[1]]=null;
   else if(p[0]==='w')S.weigh[p[1]]={};
 }
+// Supabase accepts the key in two shapes depending on its type; try the likely one, fall back to the other once, and remember what worked.
 function syReq(path,opt){
   const c=SY.cfg;opt=opt||{};
-  // New-style sb_publishable_ keys are not JWTs and must only go in the apikey header; old eyJ… keys also go in Authorization
-  const hd={apikey:c.key};if(!/^sb_/.test(c.key))hd.Authorization='Bearer '+c.key;
-  Object.keys(opt.headers||{}).forEach(function(h){hd[h]=opt.headers[h];});
   let base=c.url;try{base=new URL(c.url).origin;}catch(e){}
-  return fetch(base+'/rest/v1/'+path,{method:opt.method||'GET',headers:hd,body:opt.body}).then(function(r){
-    if(!r.ok)return r.text().then(function(t){throw new Error(r.status+' '+t.slice(0,200));});
-    return opt.method&&opt.method!=='GET'?null:r.json();
-  });
+  const modes=/^sb_/.test(c.key)?['apikey','both']:['both','apikey'];
+  const first=(SY.auth&&modes.indexOf(SY.auth)>=0)?SY.auth:modes[0];
+  const order=[first].concat(modes.filter(function(m){return m!==first;}));
+  function go(i){
+    const m=order[i],hd={apikey:c.key};
+    if(m==='both')hd.Authorization='Bearer '+c.key;
+    Object.keys(opt.headers||{}).forEach(function(h){hd[h]=opt.headers[h];});
+    return fetch(base+'/rest/v1/'+path,{method:opt.method||'GET',headers:hd,body:opt.body}).then(function(r){
+      if(r.status===401&&i+1<order.length)return go(i+1);
+      if(!r.ok)return r.text().then(function(t){throw new Error(r.status+' '+t.slice(0,200));});
+      SY.auth=m;
+      return opt.method&&opt.method!=='GET'?null:r.json();
+    });
+  }
+  return go(0);
 }
 async function ktPut(date,doc){
   const c=SY.cfg;
@@ -1582,13 +1592,14 @@ function vMe(){
   if(hl==='fix'||hl==='off'){
     h+='<span class="small muted">'+(SY.tableMissing?'The gym table in Supabase is not set up yet. See the setup steps in the README.':hl==='fix'?'Open Kitchen Table once on this phone so the gym app can reuse its connection. If that does not clear it, reconnect below.':'Open Kitchen Table once on this phone and this connects by itself, or enter the details below.')+'</span>';
   }
+  if(hl!=='ok'&&/^error/.test(SY.status||''))h+='<span class="small muted" style="overflow-wrap:anywhere">Details: '+esc(SY.status.slice(0,160))+(SY.ktErr?' · shifts: '+esc(SY.ktErr.slice(0,80)):'')+'</span>';
   h+='<details class="dd"'+(hl==='off'?' open':'')+'><summary><span>Connection</span></summary><div class="ddb">';
   h+='<div class="field"><label for="sy-link">Easiest: paste Kitchen Table\'s setup link</label><input id="sy-link" class="inp" placeholder="https://…#kt=…" autocapitalize="off" autocorrect="off"></div><span class="small muted">Kitchen Table → Settings → Copy setup link. Or fill in by hand:</span>';
   h+='<div class="field"><label for="sy-url">Project URL</label><input id="sy-url" class="inp" placeholder="https://xxxx.supabase.co" autocapitalize="off" autocorrect="off" value="'+esc(SY.cfg?SY.cfg.url:'')+'"></div><div class="field"><label for="sy-key">Anon public key</label><input id="sy-key" class="inp" autocapitalize="off" autocorrect="off" placeholder="eyJ…"></div><div class="field"><label for="sy-code">Household code (same as Kitchen Table)</label><input id="sy-code" class="inp" autocapitalize="off" autocorrect="off" value="'+esc(SY.cfg?SY.cfg.code:'')+'"></div><button class="btn sm" data-act="sync-save">Save connection</button>';
   if(SY.cfg)h+='<div class="row-actions"><button class="btn sm ghost" data-act="sync-link">Copy setup link for Viv</button><button class="btn sm danger" data-act="sync-off">Disconnect</button></div>';
   h+='</div></details></div>';
   h+='<div class="sect"><div class="set-hd"><span class="ic">💾</span><span><b>Backup</b><span>Copies all gym data to the clipboard as JSON.</span></span></div><button class="btn sm ghost" data-act="backup">Copy backup</button></div>';
-  h+='<p class="small muted" style="text-align:center">Shifts: tap a person\'s tile on any day in the Week tab to edit exact times, holidays and overnight stays. Calendar import stays in Kitchen Table.</p>';
+  h+='<p class="small muted" style="text-align:center">Shifts: tap a person\'s tile on any day in the Week tab to edit exact times, holidays and overnight stays. Calendar import stays in Kitchen Table. App version '+APP_V+'.</p>';
   return h+'</div>';
 }
 
@@ -1999,7 +2010,7 @@ const ACT={
     if(lk){c=syFromLink(lk);if(!c){toast('That link does not look like a setup link');return;}}
     else c=syClean({url:$('#sy-url').value,key:$('#sy-key').value||(SY.cfg&&SY.cfg.key)||'',code:$('#sy-code').value});
     if(!c){toast('Paste the setup link, or fill in the URL, key and household code');return;}
-    lsSet('gym-sync',JSON.stringify(c));SY.cfg=c;SY.base={};lsDel('gym-sync-base');SY.status='';SY.tableMissing=false;SY.ktFrom=false;
+    lsSet('gym-sync',JSON.stringify(c));SY.cfg=c;SY.auth=null;SY.base={};lsDel('gym-sync-base');SY.status='';SY.tableMissing=false;SY.ktFrom=false;
     syTimers();syRun();render(true);toast('Connecting…');
   },
   'sync-now':function(){syRun();toast('Syncing…');},
