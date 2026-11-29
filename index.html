@@ -1064,7 +1064,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v6';
+const APP_V='v7';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1537,7 +1537,9 @@ function pStrength(who,c){
 }
 function pWeight(who,c){
   const tr=weightTrend(who);
-  let h='<div class="card stack"><div class="label">Weekly weigh-in</div><div class="two">'+stp('Today (kg)','wt',S.wt==null?(tr?tr.last:''):S.wt,.1)+'<div style="display:flex;align-items:flex-end"><button class="btn block" data-act="save-weight" style="height:48px">Save</button></div></div></div>';
+  // the box starts at this person's last weight, so + and − move from there
+  if(S.wtFor!==who||S.wt==null||S.wt===''){S.wt=tr?tr.last:(S.profiles[who].bw||'');S.wtFor=who;}
+  let h='<div class="card stack"><div class="label">Weekly weigh-in</div><div class="two">'+stp('Today (kg)','wt',S.wt,.1)+'<div style="display:flex;align-items:flex-end"><button class="btn block" data-act="save-weight" style="height:48px">Save</button></div></div></div>';
   if(!tr)return h+'<div class="note">Weigh in once a week, first thing in the morning is steadiest. The trend (not a single day) is what the Kitchen Table will use for portion sizes later.</div>';
   const ser=tr.series;
   h+='<div class="card stack">'+lineChart(ser.map(function(p){return {iso:p.iso,v:p.v};}),{trend:ser.map(function(p){return {iso:p.iso,v:p.t};}),label:'Body weight',fmt:function(v){return v.toFixed(1);}})+'<div class="kpis"><div class="kpi"><b>'+tr.last+'</b><span>last (kg)</span></div><div class="kpi"><b>'+tr.trend+'</b><span>trend (kg)</span></div><div class="kpi"><b>'+(tr.perWeek==null?'–':(tr.perWeek>0?'+':'')+tr.perWeek)+'</b><span>kg / week</span></div></div></div>';
@@ -1662,7 +1664,7 @@ function saveCal(c){
 
 // ---- weigh-in ----
 function openWeigh(){
-  const who=me(),tr=weightTrend(who);S.wt=tr?tr.last:(S.profiles[who].bw||'');
+  const who=me(),tr=weightTrend(who);S.wt=tr?tr.last:(S.profiles[who].bw||'');S.wtFor=null;
   openSheet({title:'Weigh-in · '+PN[who],ctx:{who:who},body:function(){return stp('Weight today (kg)','wt',S.wt,.1)+'<span class="small muted">The trend, not a single day, is what counts.</span>';},
     foot:function(){return '<button class="btn ghost" data-act="close">Cancel</button><button class="btn" data-act="save-weight">Save</button>';}});
 }
