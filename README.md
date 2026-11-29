@@ -28,5 +28,5 @@ grant select, insert, update, delete on public.gym_docs to anon;
 
 - The gym app always reuses Kitchen Table's saved connection (same github.io address, so same browser storage). Open Kitchen Table once on a phone and the gym app connects by itself. Me > Household sync > Connection is only for the rare case it cannot: paste Kitchen Table's setup link (Kitchen > Settings > Copy setup link) and tap Save connection.
 - Shifts are read from Kitchen Table's `kt_docs` table with the same household code. Edits made in the gym app are written back in the same shape.
-- Gym data (calibration, logs, weigh-ins, plans, kit) lives in `gym_docs`.
-- The row `link` in `gym_docs` holds the signals Kitchen Table can read later: weight trend, hard-session days, hunger log.
+- Gym data (calibration, logs, weigh-ins, edited session times) lives in `gym_docs`.
+- The row `link` in `gym_docs` holds the signals Kitchen Table can read later: weight trend and hard-session days.
