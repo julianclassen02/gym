@@ -1033,6 +1033,11 @@ function seedWorkouts(){
   });});
   lsSet('gym-seed-wo1','1');persistLocal();
 }
+function seedWorkouts2(){
+  if(lsGet('gym-seed-wo2')==='1')return;
+  if(!S.logs.viv['2026-11-24'])S.logs.viv['2026-11-24']={entries:[],finished:true,wk:'Home gym'};
+  lsSet('gym-seed-wo2','1');persistLocal();
+}
 function changed(){persistLocal();syKick();scheduleLink();}
 
 // ---- logs, weigh-ins ----
@@ -1077,7 +1082,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v25';
+const APP_V='v26';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -2052,7 +2057,7 @@ document.addEventListener('toggle',function(e){const d=e.target;if(d&&d.matches&
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&layer.lastElementChild)layer.lastElementChild.remove();});
 
 function init(){
-  loadLocal();seedWeights();seedWorkouts();syStart();
+  loadLocal();seedWeights();seedWorkouts();seedWorkouts2();syStart();
   S.who=me();
   render();
   scheduleLink();
