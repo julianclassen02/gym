@@ -235,6 +235,9 @@ code,.code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12p
 .syline.wait i{background:var(--accent)}
 .syline.fix i,.syline.off i{background:var(--warn)}
 
+.chips.full{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:8px;overflow:visible}
+.chips.full .chip{width:100%;text-align:center;padding:12px 8px;font-size:15px}
+
 </style>
 </head>
 <body>
@@ -999,6 +1002,19 @@ function loadKTLocal(){
   const raw=lsGet('kt-data');if(!raw)return;
   try{const d=JSON.parse(raw);if(d.shifts&&Object.keys(d.shifts).length){S.shifts=d.shifts;}if(d.settings)S.settings=mergeShared(d.settings);}catch(e){}
 }
+// One-off: weigh-ins from January, added only where that date is empty
+const SEED_W={
+  julian:{'2026-01-08':68.3,'2026-01-13':68.7,'2026-01-17':67.8,'2026-01-27':68.1,'2026-02-02':68.7,'2026-02-08':68.4,'2026-02-22':69.05,'2026-03-01':68.6,'2026-03-12':67.7,'2026-04-05':67.3,'2026-04-20':68.15,'2026-09-26':67.5},
+  viv:{'2026-01-08':58.7,'2026-01-13':57.9,'2026-01-17':57.1,'2026-01-27':57.4,'2026-02-02':57.7,'2026-02-08':57.9,'2026-02-22':58,'2026-03-01':57.6,'2026-03-12':57.0,'2026-04-05':56.8,'2026-04-11':55.6,'2026-04-20':55.4,'2026-09-26':55.9}
+};
+function seedWeights(){
+  if(lsGet('gym-seed-w1')==='1')return;
+  PEOPLE.forEach(function(w){
+    const t=S.weigh[w]=S.weigh[w]||{};
+    Object.keys(SEED_W[w]).forEach(function(d){if(t[d]==null)t[d]=SEED_W[w][d];});
+  });
+  lsSet('gym-seed-w1','1');persistLocal();
+}
 function changed(){persistLocal();syKick();scheduleLink();}
 
 // ---- logs, weigh-ins ----
@@ -1255,7 +1271,7 @@ function pill(t,c){return '<span class="pill '+(c||'')+'">'+esc(t)+'</span>';}
 function seg(path,opts,cur,cls,act){return '<div class="seg '+(cls||'')+'" role="group">'+opts.map(function(o){return '<button data-act="'+(act||'segset')+'" data-path="'+path+'" data-val="'+o[0]+'" aria-pressed="'+(String(cur)===String(o[0]))+'">'+o[1]+'</button>';}).join('')+'</div>';}
 function whoChips(cur,act,withBoth){
   const o=(withBoth?[['both','Both']]:[]).concat([['julian','Julian'],['viv','Viv']]);
-  return '<div class="chips">'+o.map(function(x){return '<button class="chip '+(x[0]==='both'?'':who2cls(x[0]))+'" data-act="'+act+'" data-val="'+x[0]+'" aria-pressed="'+(cur===x[0])+'">'+x[1]+'</button>';}).join('')+'</div>';
+  return '<div class="chips full" style="--n:'+o.length+'">'+o.map(function(x){return '<button class="chip '+(x[0]==='both'?'':who2cls(x[0]))+'" data-act="'+act+'" data-val="'+x[0]+'" aria-pressed="'+(cur===x[0])+'">'+x[1]+'</button>';}).join('')+'</div>';
 }
 function stp(label,path,val,step,attrs){
   return '<div class="stp"><label>'+esc(label)+'</label><div class="in"><button type="button" data-act="step" data-path="'+path+'" data-d="-'+step+'" aria-label="Less">−</button><input inputmode="decimal" data-bind="'+path+'" value="'+esc(val)+'" '+(attrs||'')+'><button type="button" data-act="step" data-path="'+path+'" data-d="'+step+'" aria-label="More">+</button></div></div>';
@@ -1463,8 +1479,8 @@ function barRow(name,actual,target){
 }
 function vProgress(){
   const who=S.who,c=CX();
-  let h='<div class="stack">'+whoChips(who,'logwho',false)+seg('ptab',[['sets','Sets'],['strength','Strength'],['runs','Runs'],['weight','Weight']],S.ptab,'','segp');
-  h+=({sets:pSets,strength:pStrength,runs:pRuns,weight:pWeight})[S.ptab](who,c);
+  let h='<div class="stack">'+whoChips(who,'logwho',false)+seg('ptab',[['sets','Weekly sets'],['strength','Strength'],['weight','Weight']],S.ptab,'','segp');
+  h+=({sets:pSets,strength:pStrength,weight:pWeight})[S.ptab](who,c);
   return h+'</div>';
 }
 function pSets(who,c){
@@ -1473,8 +1489,8 @@ function pSets(who,c){
   h+='<div class="card">';
   MUSCLES.forEach(function(m){h+=barRow(m[1],res.sets[m[0]],prof.targets[m[0]]);});
   h+='</div>';
-  h+='<div class="kpis"><div class="kpi"><b>'+res.gym+'</b><span>gym sets</span></div><div class="kpi"><b>'+res.home+'</b><span>home sets</span></div><div class="kpi"><b>'+runsOfWeek(c,who,ws).reduce(function(s,r){return s+r.km;},0).toFixed(1)+'</b><span>km run</span></div></div>';
-  h+='<div class="note">The line marks a guideline, not a rule. Compound lifts also count half a set towards the muscles that help. Home sets count lighter (a 12 kg kettlebell limits the big muscle groups), more so when the load is light for you. Runs are tracked separately. Targets can be changed under Me.</div>';
+  h+='<div class="kpis" style="grid-template-columns:1fr 1fr"><div class="kpi"><b>'+res.gym+'</b><span>gym sets</span></div><div class="kpi"><b>'+res.home+'</b><span>home sets</span></div></div>';
+  h+='<div class="note">The line marks a guideline, not a rule. Compound lifts also count half a set towards the muscles that help. Home sets count lighter (a 12 kg kettlebell limits the big muscle groups), more so when the load is light for you. Targets can be changed under Me.</div>';
   return h;
 }
 function calPoint(who,id){
@@ -1507,19 +1523,6 @@ function pStrength(who,c){
   const ns=nextStep(c,who,ex,c.boost[who]);
   if(ns)h+='<div class="note good">'+esc(ns)+'</div>';
   h+='</div>';
-  return h;
-}
-function pRuns(who,c){
-  const prof=S.profiles[who],P=paces(prof),ws=addDays(mondayISO(today()),S.pWeekOff*7);
-  const all=[];Object.keys(c.logs[who]).sort().reverse().forEach(function(iso){(c.logs[who][iso].runs||[]).forEach(function(r){all.push(Object.assign({iso:iso},r));});});
-  const wk=runsOfWeek(c,who,mondayISO(today()));
-  const km=wk.reduce(function(s,r){return s+r.km;},0),sec=wk.reduce(function(s,r){return s+r.sec;},0);
-  let h='<div class="kpis"><div class="kpi"><b>'+wk.length+'</b><span>runs this week</span></div><div class="kpi"><b>'+km.toFixed(1)+'</b><span>km</span></div><div class="kpi"><b>'+(km?fmtPace(sec/km):'–')+'</b><span>avg /km</span></div></div>';
-  h+='<div class="card stack"><div class="label">Your paces (from a '+fmtTime(prof.pace5k)+' 5k)</div><div class="kpis"><div class="kpi"><b>'+fmtPace(P.easy)+'</b><span>easy</span></div><div class="kpi"><b>'+fmtPace(P.tempo)+'</b><span>tempo</span></div><div class="kpi"><b>'+fmtPace(P.interval)+'</b><span>intervals</span></div></div></div>';
-  const easy=all.filter(function(r){return r.km>=2;}).slice(0,12).reverse().map(function(r){return {iso:r.iso,v:r.sec/r.km};});
-  if(easy.length>=2)h+='<div class="card stack"><div class="label">Pace per km, recent runs (lower is faster)</div>'+lineChart(easy,{label:'Run pace',fmt:function(v){return fmtPace(v);}})+'</div>';
-  if(!all.length)h+='<div class="card empty"><h3>No runs logged</h3><p class="muted">Log a run from the Log tab with distance and time.</p></div>';
-  all.slice(0,14).forEach(function(r){h+='<div class="item"><span class="nm"><b>'+r.km+' km · '+fmtTime(r.sec)+'</b><small>'+fmtDate(r.iso)+' · '+esc(r.type||'easy')+(r.together?' · together':'')+'</small></span><span class="qty">'+fmtPace(r.sec/r.km)+' /km</span></div>';});
   return h;
 }
 function pWeight(who,c){
@@ -2034,7 +2037,7 @@ document.addEventListener('change',function(e){
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&layer.lastElementChild)layer.lastElementChild.remove();});
 
 function init(){
-  loadLocal();syStart();
+  loadLocal();seedWeights();syStart();
   S.who=me();
   render();
   scheduleLink();
