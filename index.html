@@ -1068,7 +1068,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v12';
+const APP_V='v13';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1528,15 +1528,13 @@ function stepRow(label,sub,w,key,min,max,val){
 }
 function settingsBody(){
   let h='';
-  h+='<div class="sect"><div class="set-hd"><span class="ic">📱</span><span><b>This phone belongs to</b><span>The default person in Log, Progress and the weigh-in prompt.</span></span></div>'+seg('me',PEOPLE.map(function(w){return [w,PN[w]];}),me(),'','segme')+'</div>';
+  h+='<div class="sect"><div class="set-hd"><span class="ic">📱</span><span><b>This phone belongs to</b></span></div>'+seg('me',PEOPLE.map(function(w){return [w,PN[w]];}),me(),'','segme')+'</div>';
   PEOPLE.forEach(function(w){
     const p=S.profiles[w];
-    h+='<div class="sect"><div class="set-hd"><span class="ic" style="background:var(--'+who2cls(w)+'-soft);color:var(--'+who2cls(w)+')">'+PN[w][0]+'</span><span><b>'+PN[w]+'</b><span>'+esc(profSummary(w))+'</span></span></div>';
-    if(p.cal)h+='<div class="small muted">'+LIFTS.map(function(l){const x=p.lifts[l[0]];return l[1]+' '+(x&&+x.w>0?x.w+' kg'+(x.r>1?' × '+x.r:''):'est.');}).join(' · ')+'</div>';
+    h+='<div class="sect"><div class="set-hd"><span class="ic" style="background:var(--'+who2cls(w)+'-soft);color:var(--'+who2cls(w)+')">'+PN[w][0]+'</span><span><b>'+PN[w]+'</b></span></div>';
     h+='<button class="btn soft block" data-act="cal" data-who="'+w+'">'+(p.cal?'Update calibration':'Calibrate')+'</button>';
     h+=stepRow('Gym sessions a week','2 or 3, one hour each',w,'gymN',2,3,p.gymN);
     h+=stepRow('Easy run a week','0 or 1, 30 minutes. Three workouts a week at most.',w,'runN',0,1,p.runN);
-    h+='<div class="label">Intensity</div>'+seg(w+'.intensity',[['gentle','Gentle'],['standard','Standard'],['push','Push']],p.intensity,who2cls(w),'segpref');
     h+='<details class="dd"><summary><span>Weekly set guidelines</span></summary><div class="ddb">'+MUSCLES.map(function(m){return '<div class="tgt"><span>'+m[1]+'</span><span class="stepper"><button data-act="tstep" data-who="'+w+'" data-m="'+m[0]+'" data-d="-1" aria-label="Fewer">−</button><b>'+p.targets[m[0]]+'</b><button data-act="tstep" data-who="'+w+'" data-m="'+m[0]+'" data-d="1" aria-label="More">+</button></span></div>';}).join('')+'</div></details></div>';
   });
   const hl=syHealth();
