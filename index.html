@@ -1077,7 +1077,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v23';
+const APP_V='v24';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1802,11 +1802,11 @@ function saveTimeFrom(ov){
 }
 function recOf(iso,who){const cx=CX(),W=planWeek(S,cx,mondayISO(iso)),day=W.plan.find(function(x){return x.iso===iso;});return {cx:cx,day:day,r:day[who]};}
 function openRec(iso,who){
+  if(recOf(iso,who).day.together)who=me();
   openSheet({title:fmtDate(iso),cls:'tall',ctx:{iso:iso,d:{who:who}},
     body:function(c){
       const q=recOf(c.iso,c.d.who),cx=q.cx,day=q.day,w=c.d.who,r=q.r;
       let h='';
-      if(day.together)h+=seg('who',PEOPLE.map(function(p){return [p,PN[p]];}),w,who2cls(w));
       const x=recText(r,cx,w);
       if(r.kind==='gym')h+='<div class="chips" style="flex-wrap:wrap;overflow:visible">'+presetList(cx).map(function(p){return '<button class="chip" data-act="choose-preset" data-id="'+p.id+'" aria-pressed="'+(r.type===p.id)+'">'+esc(p.name)+'</button>';}).join('')+'</div>';
       else h+='<div><h3 style="font-size:22px">'+esc(x.title)+'</h3></div>';
