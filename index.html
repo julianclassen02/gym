@@ -254,6 +254,7 @@ code,.code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12p
 .chk-main small{font-size:13px;color:var(--muted)}
 .mv{display:inline-flex;gap:4px}
 .mv button{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-size:16px;line-height:1}
+.mini{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}.mini i{aspect-ratio:1;border-radius:3px;display:block}
 
 </style>
 </head>
@@ -1064,7 +1065,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v21';
+const APP_V='v22';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1459,8 +1460,8 @@ function barRow(name,actual,target){
 function vProgress(){
   S.who=me();
   const who=S.who,c=CX();
-  let h='<div class="stack">'+seg('ptab',[['sets','Weekly sets'],['strength','Strength'],['weight','Weight']],S.ptab,'','segp');
-  h+=({sets:pSets,strength:pStrength,weight:pWeight})[S.ptab](who,c);
+  let h='<div class="stack">'+seg('ptab',[['sets','Sets'],['strength','Strength'],['weight','Weight'],['cal','Calendar']],S.ptab,'','segp');
+  h+=({sets:pSets,strength:pStrength,weight:pWeight,cal:pCal})[S.ptab](who,c);
   return h+'</div>';
 }
 function pSets(who,c){
@@ -1480,6 +1481,59 @@ function calPoint(who,id){
   // no manual number: show the novice estimate from bodyweight, dated just before the first logged set
   const h=exHistory(CX(),who,id),first=h.length?addDays(h[h.length-1].iso,-1):today();
   return {iso:(p.calAt&&p.calAt<first)?p.calAt:first,v:maxOf(p,ref).kg,start:true,def:true};
+}
+// ---- calendar: every finished workout ----
+const MLONG=['January','February','March','April','May','June','July','August','September','October','November','December'];
+function finishedOn(who,iso){const d=S.logs[who][iso];return d&&d.finished?(d.wk||'Workout'):null;}
+function monthCells(y,m){
+  const first=new Date(Date.UTC(y,m,1)),lead=(first.getUTCDay()+6)%7,n=new Date(Date.UTC(y,m+1,0)).getUTCDate(),out=[];
+  for(let i=0;i<lead;i++)out.push(null);
+  for(let d=1;d<=n;d++)out.push(fromUTC(new Date(Date.UTC(y,m,d))));
+  return out;
+}
+function pCal(who,c){
+  const cal=S.cal||(S.cal={mode:'month',off:0}),t=today(),tp=parseISO(t);
+  let h=seg('calmode',[['week','Week'],['month','Month'],['year','Year']],cal.mode,'','calmode');
+  let label,body='';
+  if(cal.mode==='week'){
+    const ws=addDays(mondayISO(t),cal.off*7);
+    label=fmtShort(ws)+' – '+fmtShort(addDays(ws,6));
+    body='<div class="card" style="padding:0 14px">';
+    for(let i=0;i<7;i++){
+      const iso=addDays(ws,i),n=finishedOn(who,iso);
+      body+='<div class="setrow" style="grid-template-columns:78px 1fr auto"><span class="small muted">'+fmtDate(iso)+'</span><b style="'+(n?'':'color:var(--muted);font-weight:400')+'">'+(n?esc(n):'–')+'</b><span style="color:var(--good)">'+(n?'✓':'')+'</span></div>';
+    }
+    body+='</div>';
+  }else if(cal.mode==='month'){
+    const dt=new Date(Date.UTC(tp.getUTCFullYear(),tp.getUTCMonth()+cal.off,1)),y=dt.getUTCFullYear(),m=dt.getUTCMonth();
+    label=MLONG[m]+' '+y;
+    const cells=monthCells(y,m),done=[];
+    body='<div class="card"><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center">'
+      +['M','T','W','T','F','S','S'].map(function(l){return '<span class="small muted">'+l+'</span>';}).join('')
+      +cells.map(function(iso){
+        if(!iso)return '<span></span>';
+        const n=finishedOn(who,iso);if(n)done.push([iso,n]);
+        return '<span style="height:42px;display:flex;align-items:center;justify-content:center;border-radius:12px;font-size:15px;'+(n?'background:var(--accent);color:var(--accent-ink);font-weight:600':'')+(iso===t&&!n?';box-shadow:inset 0 0 0 1.5px var(--accent)':'')+'">'+(+iso.slice(8))+'</span>';
+      }).join('')+'</div></div>';
+    if(done.length)body+='<div class="card" style="padding:0 14px">'+done.map(function(x){return '<div class="setrow" style="grid-template-columns:78px 1fr"><span class="small muted">'+fmtDate(x[0])+'</span><b>'+esc(x[1])+'</b></div>';}).join('')+'</div>';
+    h+='';
+  }else{
+    const y=tp.getUTCFullYear()+cal.off;label=String(y);let total=0,mh='';
+    for(let m=0;m<12;m++){
+      const cells=monthCells(y,m);let n=0;
+      const dots=cells.map(function(iso){
+        if(!iso)return '<i></i>';
+        const f=finishedOn(who,iso);if(f)n++;
+        return '<i style="background:'+(f?'var(--accent)':'var(--line)')+'"></i>';
+      }).join('');
+      total+=n;
+      mh+='<div class="card" style="padding:10px"><div style="display:flex;justify-content:space-between;font-size:13px;font-weight:600;margin-bottom:6px"><span>'+MLONG[m].slice(0,3)+'</span><span class="muted">'+n+'</span></div><div class="mini">'+dots+'</div></div>';
+    }
+    body='<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">'+mh+'</div>';
+    label=y+' · '+total+' workout'+(total===1?'':'s');
+  }
+  h+='<div class="wknav"><button class="icon-btn" data-act="calnav" data-d="-1" aria-label="Previous">‹</button><button class="wk-mid" data-act="calnav" data-d="0"><b>'+esc(label)+'</b></button><button class="icon-btn" data-act="calnav" data-d="1" aria-label="Next">›</button></div>';
+  return h+body;
 }
 const RANGES=[['3','3M'],['6','6M'],['12','12M'],['max','Max']];
 function rangeBar(){return '<div class="chips full" style="--n:4">'+RANGES.map(function(r){return '<button class="chip" data-act="prange" data-val="'+r[0]+'" aria-pressed="'+((S.range||'max')===r[0])+'">'+r[1]+'</button>';}).join('')+'</div>';}
@@ -1875,7 +1929,7 @@ const ACT={
   },
   finish:function(){
     const who=S.who,d=dayLog(who,today(),true);
-    if(d.finished)delete d.finished;else d.finished=true;
+    if(d.finished){delete d.finished;delete d.wk;}else{d.finished=true;const q=recOf(today(),who);d.wk=presetName(q.cx,q.r.type);}
     if(!d.finished&&!d.entries.length)cleanLog(who,today());
     changed();render(true);
   },
@@ -1919,6 +1973,8 @@ const ACT={
     });
   },
   segset:function(el){const ov=el.closest('.overlay');if(ov){setPath(ov._ctx.d,el.dataset.path,el.dataset.val);ov._ctx.render();}},
+  calmode:function(el){S.cal={mode:el.dataset.val,off:0};render(true);},
+  calnav:function(el){const c=S.cal||(S.cal={mode:'month',off:0}),d=+el.dataset.d;c.off=d===0?0:c.off+d;render(true);},
   prange:function(el){S.range=el.dataset.val;render(true);},
   segp:function(el){S.ptab=el.dataset.val;render(true);},
   segme:function(el){S.me=el.dataset.val;lsSet('gym-me',S.me);S.who=S.me;render(true);},
