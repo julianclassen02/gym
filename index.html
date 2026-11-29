@@ -542,7 +542,22 @@ const LIB=[
  X('h_bandpush','Band triceps pushdown','home','triceps',['triceps'],[],{band:.8,ref:'bench',refK:.35}),
  X('h_plank','Plank','home','core',['core'],[],{unit:'sec',mat:1}),
  X('h_deadbug','Dead bug','home','core',['core'],[],{mat:1}),
- X('h_twist','Kettlebell Russian twist','home','core',['core'],[],{kb:1})
+ X('h_twist','Kettlebell Russian twist','home','core',['core'],[],{kb:1}),
+ X('h_side','Side plank','home','core',['core'],[],{unit:'sec',mat:1}),
+ X('h_hollow','Hollow hold','home','core',['core'],[],{unit:'sec',mat:1}),
+ X('h_birddog','Bird dog','home','core',['core'],['glutes'],{mat:1}),
+ X('h_pallof','Band Pallof press','home','core',['core'],[],{band:.8}),
+ // mobility and recovery: timed, not counted as weekly sets
+ X('m_rollquad','Foam roll quads','home','mobility',[],[],{unit:'sec'}),
+ X('m_rollglute','Foam roll glutes','home','mobility',[],[],{unit:'sec'}),
+ X('m_rollback','Foam roll upper back','home','mobility',[],[],{unit:'sec'}),
+ X('m_catcow','Cat-cow','home','mobility',[],[],{unit:'sec',mat:1}),
+ X('m_wgs','World\'s greatest stretch','home','mobility',[],[],{unit:'sec',mat:1}),
+ X('m_9090','90/90 hip switch','home','mobility',[],[],{unit:'sec',mat:1}),
+ X('m_hipflex','Hip flexor stretch','home','mobility',[],[],{unit:'sec',mat:1}),
+ X('m_hamstr','Hamstring stretch','home','mobility',[],[],{unit:'sec',mat:1}),
+ X('m_fig4','Figure-4 glute stretch','home','mobility',[],[],{unit:'sec',mat:1}),
+ X('m_child','Child\'s pose','home','mobility',[],[],{unit:'sec',mat:1})
 ];
 const POOL_FALLBACK={hamcurl:['hinge'],legext:['squat'],chestiso:['hpush'],vpull:['hpull'],triceps:['hpush'],reardelt:['hpull']};
 function exMap(ctx){const m={};LIB.forEach(function(e){m[e.id]=e;});Object.keys((ctx&&ctx.custom)||{}).forEach(function(k){m[k]=ctx.custom[k];});return m;}
@@ -1108,7 +1123,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v29';
+const APP_V='v30';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
