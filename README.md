@@ -8,7 +8,7 @@ On iPhone: open the Pages address in Safari > Share > Add to Home Screen.
 
 ## Sync (same Supabase project as Kitchen Table)
 
-Sync is automatic: on open, every 20 seconds while the app is open, after each change, and when you come back to the app. There is nothing to press. Me > Household sync shows one status line (tap it to retry).
+Sync is automatic: on open, every 20 seconds while the app is open, after each change, and when you come back to the app. There is nothing to press. Settings (gear, top right) > Household sync shows one status line (tap it to retry).
 
 One-time setup in Supabase > SQL Editor (safe to run more than once; Kitchen Table is not touched):
 
@@ -26,7 +26,7 @@ create policy "anon all" on gym_docs for all to anon using (true) with check (tr
 grant select, insert, update, delete on public.gym_docs to anon;
 ```
 
-- The gym app always reuses Kitchen Table's saved connection (same github.io address, so same browser storage). Open Kitchen Table once on a phone and the gym app connects by itself. Me > Household sync > Connection is only for the rare case it cannot: paste Kitchen Table's setup link (Kitchen > Settings > Copy setup link) and tap Save connection.
+- The gym app always reuses Kitchen Table's saved connection (same github.io address, so same browser storage). Open Kitchen Table once on a phone and the gym app connects by itself. Settings > Household sync > Connection is only for the rare case it cannot: paste Kitchen Table's setup link (Kitchen > Settings > Copy setup link) and tap Save connection.
 - Shifts are read from Kitchen Table's `kt_docs` table with the same household code. Edits made in the gym app are written back in the same shape.
 - Gym data (calibration, logs, weigh-ins, edited session times) lives in `gym_docs`.
 - The row `link` in `gym_docs` holds the signals Kitchen Table can read later: weight trend and hard-session days.
