@@ -342,7 +342,7 @@ function vOf(S,iso){
     if(ov.type==='early')return early;
     if(ov.type==='late')return late;
     if(ov.type==='custom')return {state:'work',type:'custom',start:ov.start,end:ov.end};
-    if(ov.type==='away')return {state:'away',type:'away'};
+    if(ov.type==='away')return {state:'away',type:'away',hotel:!!ov.hotel};
     return {state:'off',type:ov.type};
   }
   const jh=sh&&sh.julian;
@@ -357,6 +357,7 @@ function vOf(S,iso){
 // ---- availability ----
 const MORN_FROM=570;      // 09:30 earliest start
 const EVE_TO=1200;        // 20:00 latest finish
+const AWAY_FROM=1020;     // 17:00, earliest a hotel session can start on the night away
 const BUF_BEFORE=45;      // ready + out of the door before leaving
 const BUF_AFTER=30;       // settle in after getting home
 const MIN_HOME=30, MIN_RUN=30, MIN_GYM=60;   // shortest free window for any workout / a run / a gym hour
@@ -365,7 +366,7 @@ function basic(S,iso,who){
   const st=S.settings,cm=st.commute==null?30:+st.commute;
   const o={iso:iso,who:who,state:'off',label:'Off',leaveM:null,homeM:null,away:false,holiday:false,needsTimes:false,late:false,veryLate:false,title:''};
   if(who==='julian'){
-    const J=jEff(S,iso);o.state=J.state||'off';o.title=J.title||'';
+    const J=jEff(S,iso);o.state=J.state||'off';o.title=J.title||'';o.hotel=!!J.hotel;
     if(o.state==='work'){
       const l=mins(J.leave),r=mins(J.ret);
       if(l==null&&r==null){o.needsTimes=true;o.leaveM=8*60;o.homeM=22*60;o.label='Working (times?)'+(o.title?' · '+o.title:'');}
@@ -374,7 +375,7 @@ function basic(S,iso,who){
     }else if(o.state==='away'){o.label='Away overnight'+(o.title?' · '+o.title:'');}
     else{o.holiday=/holiday|annual leave/i.test(o.title);o.label=o.holiday?'Holiday':('Off'+(o.title?' · '+o.title:''));}
   }else{
-    const V=vOf(S,iso);o.state=V.state;
+    const V=vOf(S,iso);o.state=V.state;o.hotel=!!V.hotel;
     if(V.state==='work'){
       const s=mins(V.start),e=mins(V.end);
       o.leaveM=(s==null?8*60:s)-cm;o.homeM=(e==null?17*60:e)+cm;
@@ -387,7 +388,7 @@ function basic(S,iso,who){
   return o;
 }
 function windowsFor(a){
-  if(a.state==='away')return [];
+  if(a.state==='away')return a.hotel&&EVE_TO-AWAY_FROM>=MIN_GYM?[{from:AWAY_FROM,to:EVE_TO,hotel:true}]:[];   // at the hotel after work
   if(a.state==='off')return [{from:MORN_FROM,to:EVE_TO}];
   if(a.needsTimes)return [];
   const w=[];
@@ -397,14 +398,19 @@ function windowsFor(a){
 }
 function dayAvail(S,iso,who){
   const a=basic(S,iso,who),p=basic(S,addDays(iso,-1),who);
-  a.afterAway=p.state==='away';a.afterVeryLate=!!p.veryLate;
+  a.afterAway=p.state==='away';a.afterVeryLate=!!p.veryLate;a.prevHotel=a.afterAway&&!!p.hotel;
   a.windows=windowsFor(a).map(function(x){x.mins=x.to-x.from;return x;});
+  // the morning after a night away starts at the hotel: only usable with a hotel gym, and still no earlier than 09:30
+  if(a.afterAway&&a.leaveM!=null){
+    a.windows=a.windows.filter(function(x){return !(x.to<=a.leaveM)||a.prevHotel;});
+    if(a.prevHotel)a.windows.forEach(function(x){if(x.to<=a.leaveM)x.hotel=true;});
+  }
   a.windows.sort(function(x,y){return (y.mins+(y.from>=720?10:0))-(x.mins+(x.from>=720?10:0));});
   a.best=a.windows[0]||null;a.cap=a.best?a.best.mins:0;
   a.blocked=[];
-  if(a.away)a.blocked.push('Away overnight');
+  if(a.away&&!a.hotel)a.blocked.push('Away overnight');
   if(a.late)a.blocked.push('Home at '+hm(a.homeM)+' – no hard session before a late night');
-  if(a.afterAway)a.blocked.push('Back from a night away – keep it light');
+  if(a.afterAway&&!a.prevHotel)a.blocked.push('Back from a night away – keep it light');
   if(a.afterVeryLate)a.blocked.push('Late finish last night – keep it light');
   a.free=a.cap>=MIN_HOME;
   return a;
@@ -413,7 +419,7 @@ function mutualWindow(aJ,aV){
   let best=null;
   aJ.windows.forEach(function(x){aV.windows.forEach(function(y){
     const f=Math.max(x.from,y.from),t=Math.min(x.to,y.to);
-    if(t-f>=MIN_HOME&&(!best||t-f>best.mins))best={from:f,to:t,mins:t-f};
+    if(t-f>=MIN_HOME&&(!best||t-f>best.mins))best={from:f,to:t,mins:t-f,hotel:!!(x.hotel&&y.hotel)};
   });});
   return best;
 }
@@ -714,6 +720,7 @@ function planPerson(S,ctx,who,days,av,mut,partner){
   days.forEach(function(d,i){const a=av[i];if(!a.blocked.length&&a.cap>=MIN_GYM)cand.push({i:i,cap:a.cap});});
   const base=function(c){
     let s=Math.min(c.cap,120)/4;
+    if(av[c.i].best&&av[c.i].best.hotel)s+=22;               // a night away with a hotel gym is time worth using
     if(mut[c.i]&&mut[c.i].mins>=MIN_GYM)s+=25;            // both free: could go together
     if(partner&&partner.strength[c.i])s+=25;               // the other person already trains that day
     return s;
@@ -742,14 +749,14 @@ function planPerson(S,ctx,who,days,av,mut,partner){
   });
   chosen.forEach(function(c,k){
     const r=recs[c.i],a=av[c.i];
-    r.kind='gym';r.type=bestP[k];r.hard=true;r.mins=60;r.win=a.best;r.free=true;
-    r.why.push('Free '+hm(a.best.from)+'–'+hm(a.best.to));
+    r.kind='gym';r.type=bestP[k];r.hard=true;r.mins=60;r.win=a.best;r.free=true;r.hotel=!!a.best.hotel;
+    r.why.push(r.hotel?'Hotel gym, '+hm(a.best.from)+'–'+hm(a.best.to):'Free '+hm(a.best.from)+'–'+hm(a.best.to));
   });
   // a short run on one of the other days (3 workouts a week at most)
   const runsWanted=Math.min(runN,Math.max(0,3-chosen.length));
   const rc=[];
   days.forEach(function(d,i){
-    const a=av[i];if(recs[i].kind!=='rest'||a.away||a.cap<MIN_RUN)return;
+    const a=av[i];if(recs[i].kind!=='rest'||(a.away&&!a.hotel)||a.cap<MIN_RUN)return;
     const nearGym=(recs[i-1]&&recs[i-1].kind==='gym')||(recs[i+1]&&recs[i+1].kind==='gym');
     let s=Math.min(a.cap,90)/5-(nearGym?3:0)-(a.blocked.length?6:0);
     if(partner&&partner.runs[i])s+=18;
@@ -758,7 +765,7 @@ function planPerson(S,ctx,who,days,av,mut,partner){
   });
   rc.sort(function(a,b){return b.s-a.s;}).slice(0,runsWanted).forEach(function(c){
     const r=recs[c.i],a=av[c.i];
-    r.kind='run';r.runType='easy';r.hard=false;r.mins=30;r.win=a.best;
+    r.kind='run';r.runType='easy';r.hard=false;r.mins=30;r.win=a.best;r.hotel=!!a.best.hotel;
     r.why.push(a.blocked.length?a.blocked[0]+' – easy run only':'Free '+hm(a.best.from)+'–'+hm(a.best.to));
   });
   // everything else is a rest day, with the reason
@@ -790,7 +797,7 @@ function planWeek(S,ctx,ws){
     if(j.kind==='gym'&&v.kind==='gym'&&m&&m.mins>=MIN_GYM){
       // one gym hour together, each with their own session
       day.together=true;
-      [j,v].forEach(function(r){r.together=true;r.mins=60;r.win=m;});
+      [j,v].forEach(function(r){r.together=true;r.mins=60;r.win=m;r.hotel=!!m.hotel;});
       const f=startFor(m,70);j.from=v.from=f;j.to=v.to=f+60;
       j.why=['Together with Viv – both free '+hm(m.from)+'–'+hm(m.to)];v.why=['Together with Julian – both free '+hm(m.from)+'–'+hm(m.to)];
       if(j.type!==v.type)j.why.push('Same gym, own sessions ('+TNAME[j.type]+' / '+TNAME[v.type]+')');
@@ -1061,7 +1068,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v9';
+const APP_V='v10';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1334,7 +1341,7 @@ function isDone(who,iso,r){
 }
 function recText(r,c,who){
   const t=r.from!=null?hm(r.from)+'–'+hm(r.to):'';
-  if(r.kind==='gym')return {ic:'🏋️',title:'Gym · '+TNAME[r.type],sub:[t,r.mins+' min'].filter(Boolean).join(' · '),tag:''};
+  if(r.kind==='gym')return {ic:'🏋️',title:(r.hotel?'Hotel gym · ':'Gym · ')+TNAME[r.type],sub:[t,r.mins+' min'].filter(Boolean).join(' · '),tag:''};
   if(r.kind==='run'){
     const b=buildRun(c,who,r);
     return {ic:'🏃',title:b.title,sub:[t,r.mins+' min · '+b.km+' km'].filter(Boolean).join(' · '),
@@ -1641,10 +1648,10 @@ function openDay(iso,who){
   if(who==='julian'){
     const J=jEff(S,iso);
     d.j=(J.state==='off'&&/holiday/i.test(J.title||''))?'holiday':(J.state||'off');
-    d.leave=J.leave||'';d.ret=J.ret||'';d.title=J.title||'';d.food=!!J.food;d.back='';d.backRet='';
+    d.leave=J.leave||'';d.ret=J.ret||'';d.title=J.title||'';d.food=!!J.food;d.back='';d.backRet='';d.hotel=J.hotel?'yes':'no';
   }else{
     const rt=defaultVType(iso,sh.julian);const v=sh.viv;
-    d.vt=v?v.type:rt;d.vs=v&&v.start||'';d.ve=v&&v.end||'';d.vback='';
+    d.vt=v?v.type:rt;d.vs=v&&v.start||'';d.ve=v&&v.end||'';d.vback='';d.hotel=v&&v.hotel?'yes':'no';
   }
   openSheet({title:fmtDate(iso)+' · '+PN[who],ctx:{iso:iso,who:who,d:d},
     body:function(c){
@@ -1655,11 +1662,13 @@ function openDay(iso,who){
           h+='<div class="two"><div class="field"><label for="d-leave">Leaves home</label><input id="d-leave" type="time" data-bind="leave" value="'+esc(d.leave)+'"></div>'
             +(d.j==='work'?'<div class="field"><label for="d-ret">Back home</label><input id="d-ret" type="time" data-bind="ret" value="'+esc(d.ret)+'"></div>':'<div class="field"><label for="d-back">Back home on</label><input id="d-back" type="date" min="'+addDays(c.iso,1)+'" data-bind="back" value="'+esc(d.back)+'"></div>')+'</div>';
           if(d.j==='away'&&d.back)h+='<div class="field"><label for="d-bret">Home at (on '+esc(fmtDate(d.back))+')</label><input id="d-bret" type="time" data-bind="backRet" value="'+esc(d.backRet)+'"></div>';
+          if(d.j==='away')h+='<div class="field"><label>Does the hotel have a gym?</label>'+seg('hotel',[['no','No gym'],['yes','Hotel gym']],d.hotel,'')+'<span class="small muted">With a gym, a session is suggested that evening, and the next morning if it fits 09:30–20:00.</span></div>';
           h+='<div class="field"><label for="d-title">Note</label><input id="d-title" data-bind="title" value="'+esc(d.title)+'" placeholder="PLS, TNT, OB…"></div>';
         }
         h+='</div>';
       }else{
         h+='<div class="sect">'+seg('vt',[['early','Early'],['late','Late'],['off','Off'],['holiday','Holiday'],['away','Away'],['custom','Custom']],d.vt,'v');
+        if(d.vt==='away')h+='<div class="field"><label>Does the hotel have a gym?</label>'+seg('hotel',[['no','No gym'],['yes','Hotel gym']],d.hotel,'')+'<span class="small muted">With a gym, a session is suggested that evening, and the next morning if it fits 09:30–20:00.</span></div>';
         if(d.vt==='away')h+='<div class="field"><label for="d-vback">Back home on (optional)</label><input id="d-vback" type="date" min="'+addDays(c.iso,1)+'" data-bind="vback" value="'+esc(d.vback)+'"></div>';
         if(d.vt==='custom')h+='<div class="two"><div class="field"><label for="d-vs">Starts</label><input id="d-vs" type="time" data-bind="vs" value="'+esc(d.vs)+'"></div><div class="field"><label for="d-ve">Finishes</label><input id="d-ve" type="time" data-bind="ve" value="'+esc(d.ve)+'"></div></div>';
         h+='</div>';
@@ -1679,18 +1688,19 @@ function saveDay(c){
       if(d.j==='work'&&!d.leave&&!d.ret){toast('Add when you leave and when you are back.');return;}
       if(d.j==='away'&&d.back&&!d.backRet){toast('Add the time you are home on the last day.');return;}
       julian={state:d.j,leave:d.leave||'',ret:d.j==='work'?(d.ret||''):'',food:!!d.food,title:d.title||'',edited:true};
+      if(d.j==='away'&&d.hotel==='yes')julian.hotel=true;
       if(d.j==='away'&&d.back&&d.back>iso){
         for(let x=addDays(iso,1);x<=d.back&&x<=addDays(iso,30);x=addDays(x,1)){
           const ex=S.shifts[x]||{};
-          extra.push([x,(x===d.back)?{state:'work',leave:'',ret:d.backRet||'',food:true,title:d.title||'',edited:true}:{state:'away',leave:'',ret:'',food:true,title:d.title||'',edited:true},ex.viv||null]);
+          extra.push([x,(x===d.back)?{state:'work',leave:'',ret:d.backRet||'',food:true,title:d.title||'',edited:true}:{state:'away',leave:'',ret:'',food:true,title:d.title||'',edited:true,hotel:d.hotel==='yes'},ex.viv||null]);
         }
       }
     }
   }else{
     const rt=defaultVType(iso,julian);
-    if(d.vt!==rt){viv={type:d.vt};if(d.vt==='custom'){viv.start=d.vs||'09:00';viv.end=d.ve||'17:00';}}else viv=null;
+    if(d.vt!==rt){viv={type:d.vt};if(d.vt==='away'&&d.hotel==='yes')viv.hotel=true;if(d.vt==='custom'){viv.start=d.vs||'09:00';viv.end=d.ve||'17:00';}}else viv=null;
     if(d.vt==='away'&&d.vback&&d.vback>iso){
-      for(let x=addDays(iso,1);x<d.vback&&x<=addDays(iso,30);x=addDays(x,1)){const ex=S.shifts[x]||{};extra.push([x,ex.julian||null,{type:'away'}]);}
+      for(let x=addDays(iso,1);x<d.vback&&x<=addDays(iso,30);x=addDays(x,1)){const ex=S.shifts[x]||{};extra.push([x,ex.julian||null,d.hotel==='yes'?{type:'away',hotel:true}:{type:'away'}]);}
     }
   }
   putShift(iso,julian,viv);
