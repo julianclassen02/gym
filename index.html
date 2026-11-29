@@ -440,6 +440,7 @@ const BIG=['chest','back','quads','hamstrings','glutes'];
 // Weekly sets per muscle: guidelines only, adjustable per person
 const DEF_TARGETS={chest:10,back:12,shoulders:8,biceps:6,triceps:6,quads:10,hamstrings:8,glutes:8,calves:6,core:6};
 const LIFTS=[['squat','Squat'],['bench','Bench press'],['deadlift','Deadlift'],['ohp','Overhead press'],['row','Barbell row']];
+const NOVICE={julian:{squat:.8,bench:.6,deadlift:1.0,ohp:.4,row:.55},viv:{squat:.6,bench:.35,deadlift:.75,ohp:.25,row:.35}};   // x bodyweight for a novice lifter
 const RATIO={squat:1.0,bench:.75,deadlift:1.25,ohp:.5,row:.65};   // x bodyweight, used only until real numbers are entered
 const REFBW={squat:.6};                                              // part of bodyweight that rides along in a squat
 
@@ -529,7 +530,8 @@ function e1rm(w,r){w=+w;r=+r||1;if(!(w>0))return 0;return r<=1?w:w*(1+Math.min(r
 function maxOf(prof,ref){
   const l=prof&&prof.lifts&&prof.lifts[ref];
   if(l&&+l.w>0)return {kg:e1rm(l.w,l.r||1),est:false};
-  return {kg:((prof&&prof.bw)||75)*(RATIO[ref]||.7),est:true};
+  const nv=NOVICE[prof&&prof.who]||RATIO;
+  return {kg:((prof&&prof.bw)||(prof&&prof.who==='viv'?56:68))*(nv[ref]||.5),est:true};
 }
 function newProfile(who){
   const t={};MUSCLES.forEach(function(m){t[m[0]]=DEF_TARGETS[m[0]];});
@@ -1068,7 +1070,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v13';
+const APP_V='v14';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1590,17 +1592,16 @@ function refresh(el){const ov=el&&el.closest?el.closest('.overlay'):null;if(ov)o
 
 // ---- calibration ----
 function openCal(who){
-  const p=S.profiles[who],d={bw:p.bw||'',p5k:fmtTime(p.pace5k),intensity:p.intensity,lifts:{}};
+  const p=S.profiles[who],d={bw:p.bw||'',lifts:{}};
   LIFTS.forEach(function(l){const x=p.lifts[l[0]]||{};d.lifts[l[0]]={w:x.w||'',r:x.r>1?x.r:''};});
   openSheet({title:PN[who]+' · calibration',cls:'tall',ctx:{who:who,d:d},
     body:function(c){
-      const d=c.d;
+      const d=c.d,bwN=num(d.bw)||(c.who==='julian'?68:56),est={};
+      LIFTS.forEach(function(l){est[l[0]]=r25(bwN*NOVICE[c.who][l[0]]);});
       let h='<div class="sect"><div class="set-hd"><span class="ic">⚖️</span><span><b>Bodyweight</b><span>First thing in the morning is steadiest.</span></span></div><div class="field"><input inputmode="decimal" data-bind="bw" value="'+esc(d.bw)+'" placeholder="kg" aria-label="Bodyweight in kg"></div></div>';
-      h+='<div class="sect"><div class="set-hd"><span class="ic">🏋️</span><span><b>Main lifts</b><span>A rough max, or a recent hard set: weight and reps (1 rep = a max). Leave blank to estimate from bodyweight.</span></span></div>';
-      LIFTS.forEach(function(l){h+='<div class="lift"><span>'+l[1]+'</span><input inputmode="decimal" data-bind="lifts.'+l[0]+'.w" value="'+esc(d.lifts[l[0]].w)+'" placeholder="kg" aria-label="'+l[1]+' weight"><input inputmode="numeric" data-bind="lifts.'+l[0]+'.r" value="'+esc(d.lifts[l[0]].r)+'" placeholder="× 1" aria-label="'+l[1]+' reps"></div>';});
+      h+='<div class="sect"><div class="set-hd"><span class="ic">🏋️</span><span><b>Main lifts</b><span>A rough max, or a recent hard set: weight and reps (1 rep = a max). Leave blank and a novice estimate from your bodyweight is used.</span></span></div>';
+      LIFTS.forEach(function(l){h+='<div class="lift"><span>'+l[1]+'</span><input inputmode="decimal" data-bind="lifts.'+l[0]+'.w" value="'+esc(d.lifts[l[0]].w)+'" placeholder="'+(est[l[0]]?'~'+est[l[0]]+' kg':'kg')+'" aria-label="'+l[1]+' weight"><input inputmode="numeric" data-bind="lifts.'+l[0]+'.r" value="'+esc(d.lifts[l[0]].r)+'" placeholder="× 1" aria-label="'+l[1]+' reps"></div>';});
       h+='</div>';
-      h+='<div class="sect"><div class="set-hd"><span class="ic">🏃</span><span><b>5k time</b><span>Roughly, as mm:ss. Sets your easy, tempo and interval paces.</span></span></div><div class="field"><input inputmode="numeric" data-bind="p5k" value="'+esc(d.p5k)+'" placeholder="24:00" aria-label="5k time"></div></div>';
-      h+='<div class="sect"><div class="set-hd"><span class="ic">🎚️</span><span><b>Intensity</b><span>Standard stops about 2 reps short of failure. You can change it any time.</span></span></div>'+seg('intensity',[['gentle','Gentle'],['standard','Standard'],['push','Push']],d.intensity,who2cls(c.who))+'</div>';
       return h;
     },
     foot:function(){return '<button class="btn ghost" data-act="close">Cancel</button><button class="btn" data-act="cal-save">Save</button>';}});
@@ -1608,8 +1609,7 @@ function openCal(who){
 function saveCal(c){
   const d=c.d,who=c.who,p=S.profiles[who];
   const bw=num(d.bw);if(!(bw>25&&bw<250)){toast('Enter a bodyweight in kg');return;}
-  const sec=parseTime(d.p5k);if(!(sec>=720&&sec<=3600)){toast('5k time looks off. Try mm:ss, e.g. 24:00');return;}
-  p.bw=bw;p.pace5k=sec;p.intensity=d.intensity;
+  p.bw=bw;
   LIFTS.forEach(function(l){const x=d.lifts[l[0]],w=num(x.w);p.lifts[l[0]]={w:w>0?w:null,r:Math.max(1,Math.round(num(x.r))||1)};});
   p.cal=true;p.calAt=today();
   const wk=S.weigh[who];const recent=Object.keys(wk).some(function(k){return k>=addDays(today(),-3);});
