@@ -1068,7 +1068,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v10';
+const APP_V='v11';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1366,17 +1366,6 @@ function vWeek(){
   if(weighDue(m)&&S.profiles[m].cal)h+='<div class="banner info"><b>Weekly weigh-in</b> is due. <button class="btn sm soft" data-act="weigh" style="margin-top:6px">Add weight</button></div>';
   const labelRange=fmtShort(base)+' – '+fmtShort(addDays(base,6));
   h+='<div class="wknav"><button class="icon-btn" data-act="wk" data-d="-1" aria-label="Previous week">‹</button><button class="wk-mid" data-act="this-week"><b>'+labelRange+'</b><span>'+(S.weekOff===0?'This week':S.weekOff===1?'Next week':S.weekOff===-1?'Last week':(S.weekOff>0?S.weekOff+' weeks ahead':-S.weekOff+' weeks ago'))+'</span></button><button class="icon-btn" data-act="wk" data-d="1" aria-label="Next week">›</button></div>';
-  h+=whoChips(S.filter,'filter',true);
-  h+='<div class="sum">';
-  PEOPLE.forEach(function(w){
-    if(S.filter!=='both'&&S.filter!==w)return;
-    const s=W.summary[w],cov=coverage(W,w,c);
-    const low=MUSCLES.filter(function(x){return cov[x[0]]<2;}).map(function(x){return x[1];});
-    h+='<div class="s '+who2cls(w)+'" style="'+(S.filter!=='both'?'grid-column:1/-1':'')+'"><b>'+PN[w]+' · '+(s.gym+s.runs)+' workouts</b><span>'+s.gym+' gym'+(s.runs?' · '+s.runs+' run':'')+'</span><span>'+(s.gym<2?'':low.length?esc(low.join(', '))+' only once':'Every muscle about twice')+'</span></div>';
-  });
-  h+='</div>';
-  const tog=W.plan.filter(function(d){return d.together;}).length;
-  if(tog)h+='<div class="note good">'+tog+' session'+(tog===1?'':'s')+' together this week</div>';
   W.plan.forEach(function(d){h+=dayCard(d,c);});
   h+='</div>';
   return h;
@@ -1394,7 +1383,7 @@ function dayCard(d,c){
     if(S.filter!=='both'&&S.filter!==w)return;
     const r=d[w],x=recText(r,c,w),quiet=(r.kind==='rest'||r.kind==='away'||r.kind==='light');
     const done=isDone(w,iso,r);
-    h+='<button class="rec '+who2cls(w)+(quiet?' quiet':'')+(done?' done':'')+'" data-act="rec" data-iso="'+iso+'" data-who="'+w+'"><span class="ic">'+x.ic+'</span><span class="tx"><b>'+PN[w]+' · '+esc(x.title)+'</b><span>'+esc(x.sub)+'</span></span><span class="tg">'+(done?pill('Logged ✓','good'):x.tag)+(r.together&&!done?pill('Together','good'):'')+'</span></button>';
+    h+='<button class="rec '+who2cls(w)+(quiet?' quiet':'')+(done?' done':'')+'" data-act="rec" data-iso="'+iso+'" data-who="'+w+'"><span class="ic">'+x.ic+'</span><span class="tx"><b>'+PN[w]+' · '+esc(x.title)+'</b><span>'+esc(x.sub)+'</span></span><span class="tg">'+(done?pill('Logged ✓','good'):x.tag)+'</span></button>';
   });
   if(d.couldJoin)h+='<div class="note">Both free ('+hm(d.mutual.from)+'–'+hm(d.mutual.to)+'). '+PN[d.couldJoin]+' could join, optional.</div>';
   h+='</div>';
