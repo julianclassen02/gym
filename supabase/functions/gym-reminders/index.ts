@@ -1,6 +1,7 @@
 // Gym: phone reminders. Runs every 5 minutes (pg_cron) and sends, at most once a day each:
 //  - "Start logging" 15 minutes before a planned gym session or run
-//  - a weigh-in nudge at 07:30 when no weight has been logged for 7 days
+//  - a daily weigh-in nudge: sent as soon as the phone's alarm is stopped (an iPhone Shortcut calls ?weigh=1&who=...),
+//    or at 09:00 as a fallback, and only until a weight has been logged that day
 // It reads the plan the app saves in gym_docs ("link"), so it follows whatever the app shows.
 import webpush from "npm:web-push@3.6.7";
 
@@ -25,8 +26,8 @@ async function rest(path, opt) {
 const PEOPLE = ["julian", "viv"];
 const LEAD = 15;          // minutes before the session
 const WORKOUT_WINDOW = 25; // keep trying for this long after the reminder time (a missed cron run)
-const WEIGH_AT = 7 * 60 + 30;
-const WEIGH_WINDOW = 150;  // until 10:00
+const WEIGH_AT = 9 * 60;   // fallback if the alarm Shortcut did not fire
+const WEIGH_WINDOW = 120;  // until 11:00
 function londonNow(d) {
   const p = {};
   new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
@@ -63,9 +64,7 @@ function decide(rows, now) {
     }
     // 2. weekly weigh-in
     const w = by["w:" + who] || {};
-    const dates = Object.keys(w).sort();
-    const last = dates.length ? dates[dates.length - 1] : null;
-    const due = !last || last <= addDays(now.iso, -7);
+    const due = !(w[now.iso] > 0);
     if (due && now.min >= WEIGH_AT && now.min < WEIGH_AT + WEIGH_WINDOW) {
       out.push({ who: who, kind: "weigh", title: "Weigh-in", body: "Time for your weekly weigh-in.", url: "./#weigh", tag: "gym-weigh" });
     }
@@ -104,6 +103,23 @@ Deno.serve(async (req) => {
         continue;
       }
       const k = (x) => encodeURIComponent(x);
+      // Shortcut hook: the alarm was just stopped, so send the weigh-in now (once a day, and not if already weighed)
+      if (url.searchParams.get("weigh") === "1") {
+        const who = url.searchParams.get("who");
+        const rows = await rest("gym_docs?select=k,data&household=eq." + k(home) + "&k=like.w:*&limit=50");
+        const w = (rows.find((r) => r.k === "w:" + who) || { data: {} }).data || {};
+        const row = { home: home, weigh: true, sent: 0 };
+        if (w[now.iso] > 0) { row.why = "already weighed today"; out.households.push(row); continue; }
+        const claim = await fetch(SB + "/rest/v1/gym_push_log?on_conflict=household,day,who,kind", {
+          method: "POST", headers: Object.assign({}, H, { Prefer: "resolution=ignore-duplicates,return=representation" }),
+          body: JSON.stringify({ household: home, day: now.iso, who: who, kind: "weigh" }),
+        });
+        const claimed = claim.ok ? await claim.json() : [];
+        if (claimed.length) row.sent = await pushTo(mine.filter((s) => s.who === who), { title: "Weigh-in", body: "Good morning. Time to weigh in.", url: "./#weigh", tag: "gym-weigh" });
+        else row.why = "already sent today";
+        out.households.push(row);
+        continue;
+      }
       const rows = await rest("gym_docs?select=k,data&household=eq." + k(home) +
         "&or=(k.eq.link,k.like.w:*,k.eq.l:julian:" + now.iso + ",k.eq.l:viv:" + now.iso + ")&limit=2000");
       const todo = decide(rows, now);

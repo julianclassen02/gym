@@ -8,6 +8,6 @@ Same Supabase project as Kitchen Table. The VAPID secrets are already there.
 
 What it sends (Europe/London time, once a day each):
 - 15 minutes before a planned gym session or run: "Gym at 17:30 · Full body A. Tap to start logging." Skipped if the session is already logged.
-- 07:30 to 10:00: a weigh-in nudge when no weight has been logged for 7 days.
+- Weigh-in, daily until a weight is logged that day: sent when your alarm is stopped (an iPhone Shortcut calls `.../functions/v1/gym-reminders?weigh=1&who=julian`), or at 09:00 as a fallback.
 
 Check without sending: `https://YOUR-PROJECT-REF.supabase.co/functions/v1/gym-reminders?dry=1` (with the anon key in the headers).
