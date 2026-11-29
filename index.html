@@ -1053,6 +1053,16 @@ function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
   return {url:String(c.url).trim(),key:String(c.key).replace(/\s+/g,''),code:String(c.code).trim()};
 }
+// A Kitchen Table / gym setup link carries the connection after "#kt="
+function syFromLink(t){
+  const m=/#kt=([^&\s]+)/.exec(String(t||''));if(!m)return null;
+  const raw=m[1];
+  const tries=[raw,(function(){try{return decodeURIComponent(raw);}catch(e){return raw;}})()];
+  for(let i=0;i<tries.length;i++){
+    try{const c=syClean(JSON.parse(decodeURIComponent(escape(atob(tries[i])))));if(c)return c;}catch(e){}
+  }
+  return null;
+}
 function syLoad(){
   try{SY.cfg=syClean(JSON.parse(lsGet('gym-sync')||'null'));}catch(e){SY.cfg=null;}
   try{SY.base=JSON.parse(lsGet('gym-sync-base')||'{}')||{};}catch(e){SY.base={};}
@@ -1569,6 +1579,7 @@ function vMe(){
     h+='<span class="small muted">'+(SY.tableMissing?'The gym table in Supabase is not set up yet. See the setup steps in the README.':hl==='fix'?'Open Kitchen Table once on this phone so the gym app can reuse its connection. If that does not clear it, reconnect below.':'Open Kitchen Table once on this phone and this connects by itself, or enter the details below.')+'</span>';
   }
   h+='<details class="dd"'+(hl==='off'?' open':'')+'><summary><span>Connection</span></summary><div class="ddb">';
+  h+='<div class="field"><label for="sy-link">Easiest: paste Kitchen Table\'s setup link</label><input id="sy-link" class="inp" placeholder="https://…#kt=…" autocapitalize="off" autocorrect="off"></div><span class="small muted">Kitchen Table → Settings → Copy setup link. Or fill in by hand:</span>';
   h+='<div class="field"><label for="sy-url">Project URL</label><input id="sy-url" class="inp" placeholder="https://xxxx.supabase.co" autocapitalize="off" autocorrect="off" value="'+esc(SY.cfg?SY.cfg.url:'')+'"></div><div class="field"><label for="sy-key">Anon public key</label><input id="sy-key" class="inp" autocapitalize="off" autocorrect="off" placeholder="eyJ…"></div><div class="field"><label for="sy-code">Household code (same as Kitchen Table)</label><input id="sy-code" class="inp" autocapitalize="off" autocorrect="off" value="'+esc(SY.cfg?SY.cfg.code:'')+'"></div><button class="btn sm" data-act="sync-save">Save connection</button>';
   if(SY.cfg)h+='<div class="row-actions"><button class="btn sm ghost" data-act="sync-link">Copy setup link for Viv</button><button class="btn sm danger" data-act="sync-off">Disconnect</button></div>';
   h+='</div></details></div>';
@@ -1979,8 +1990,11 @@ const ACT={
   },
   'plan-clear':function(){confirmBox('Remove this plan? Sessions go back to suggested structures.','Remove',function(){S.plans[S.who]=null;changed();render(true);});},
   'sync-save':function(){
-    const c=syClean({url:$('#sy-url').value,key:$('#sy-key').value||(SY.cfg&&SY.cfg.key)||'',code:$('#sy-code').value});
-    if(!c){toast('Fill in the URL, key and household code');return;}
+    const lk=($('#sy-link').value||'').trim();
+    let c=null;
+    if(lk){c=syFromLink(lk);if(!c){toast('That link does not look like a setup link');return;}}
+    else c=syClean({url:$('#sy-url').value,key:$('#sy-key').value||(SY.cfg&&SY.cfg.key)||'',code:$('#sy-code').value});
+    if(!c){toast('Paste the setup link, or fill in the URL, key and household code');return;}
     lsSet('gym-sync',JSON.stringify(c));SY.cfg=c;SY.base={};lsDel('gym-sync-base');SY.status='';SY.tableMissing=false;SY.ktFrom=false;
     syTimers();syRun();render(true);toast('Connecting…');
   },
