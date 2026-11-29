@@ -1064,7 +1064,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v7';
+const APP_V='v8';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1230,15 +1230,17 @@ function syKick(){if(!SY.cfg)return;clearTimeout(SY.timer);SY.timer=setTimeout(s
 function syLabel(){
   if(!SY.cfg)return 'Not connected';
   if(SY.tableMissing)return 'Database setup needed';
+  if(syPerm())return 'Database permission needed';
   if(/^error: (401|403)/.test(SY.status))return 'Connection key rejected';
   if(/^error/.test(SY.status))return 'Offline, will retry on its own';
   if(SY.status==='ok')return 'Synced '+(Date.now()-SY.last<60000?'just now':Math.round((Date.now()-SY.last)/60000)+' min ago')+(SY.ktErr?' · shifts unavailable':'');
   return SY.status||'Syncing…';
 }
 // 'ok' | 'wait' | 'fix' (needs the person to do something)
+function syPerm(){return /42501|permission denied|Grant the required privileges/i.test(SY.status||'');}
 function syHealth(){
   if(!SY.cfg)return 'off';
-  if(SY.tableMissing||/^error: (401|403)/.test(SY.status))return 'fix';
+  if(SY.tableMissing||syPerm()||/^error: (401|403)/.test(SY.status))return 'fix';
   if(/^error/.test(SY.status))return 'wait';
   return SY.status==='ok'?'ok':'wait';
 }
@@ -1592,7 +1594,7 @@ function vMe(){
   h+='<div class="sect"><div class="set-hd"><span class="ic">⇄</span><span><b>Household sync</b><span>Syncs by itself with Viv and Kitchen Table. Nothing to press.</span></span></div>';
   h+='<div class="syline '+hl+'" data-act="sync-now" role="button" tabindex="0"><i></i><span id="sy-status">'+esc(syLabel())+'</span></div>';
   if(hl==='fix'||hl==='off'){
-    h+='<span class="small muted">'+(SY.tableMissing?'The gym table in Supabase is not set up yet. See the setup steps in the README.':hl==='fix'?'Open Kitchen Table once on this phone so the gym app can reuse its connection. If that does not clear it, reconnect below.':'Open Kitchen Table once on this phone and this connects by itself, or enter the details below.')+'</span>';
+    h+='<span class="small muted">'+(syPerm()?'Supabase needs one permission on the gym table. In Supabase → SQL Editor run: grant select, insert, update, delete on public.gym_docs to anon;':SY.tableMissing?'The gym table in Supabase is not set up yet. See the setup steps in the README.':hl==='fix'?'Open Kitchen Table once on this phone so the gym app can reuse its connection. If that does not clear it, reconnect below.':'Open Kitchen Table once on this phone and this connects by itself, or enter the details below.')+'</span>';
   }
   if(hl!=='ok'&&/^error/.test(SY.status||''))h+='<span class="small muted" style="overflow-wrap:anywhere">Details: '+esc(SY.status.slice(0,160))+(SY.ktErr?' · shifts: '+esc(SY.ktErr.slice(0,80)):'')+'</span>';
   h+='<details class="dd"'+(hl==='off'?' open':'')+'><summary><span>Connection</span></summary><div class="ddb">';

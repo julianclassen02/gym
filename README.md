@@ -23,6 +23,7 @@ create table if not exists gym_docs (
 alter table gym_docs enable row level security;
 drop policy if exists "anon all" on gym_docs;
 create policy "anon all" on gym_docs for all to anon using (true) with check (true);
+grant select, insert, update, delete on public.gym_docs to anon;
 ```
 
 - The gym app always reuses Kitchen Table's saved connection (same github.io address, so same browser storage). Open Kitchen Table once on a phone and the gym app connects by itself. Me > Household sync > Connection is only for the rare case it cannot: paste Kitchen Table's setup link (Kitchen > Settings > Copy setup link) and tap Save connection.
