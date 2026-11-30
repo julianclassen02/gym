@@ -19,7 +19,7 @@
 :root{
   --paper:#f7f3e8; --card:#fffdf8; --ink:#173e2c; --muted:#5a7266; --line:#e4dccb;
   --accent:#173e2c; --accent-text:#173e2c; --accent-ink:#f7f3e8; --accent-soft:#e3ead9;
-  --j:#56753f; --j-soft:#e1e9d4; --j-ink:#ffffff; --v:#a8505f; --v-soft:#f4dcd8; --v-ink:#ffffff;
+  --j:#56753f; --j-soft:#e1e9d4; --j-ink:#ffffff; --v:#a8505f; --v-soft:#f1d3ce; --v-ink:#ffffff;
   --good:#2f6b45; --good-soft:#e1ebd9; --good-ink:#ffffff;
   --warn:#85560f; --warn-soft:#f6e8c8; --bad:#b3322f;
   --glow:rgba(156,175,136,.14); --tab-on:#e3ead9;
@@ -339,6 +339,16 @@ h1,h2,h3{letter-spacing:-.02em}
 /* Viv's phone: soft rose base */
 :root[data-me="viv"]{--accent:#cf8a93;--accent-text:#9a4553;--accent-ink:#173e2c;--accent-soft:#f6e3e0;--glow:rgba(207,138,147,.16)}
 .synrow{gap:8px}.synrow .inp{flex:1;min-width:0;min-height:44px;padding:8px 12px}
+
+.sheet.pop .sh-t{font-size:22px;line-height:1.2}
+.rate-q{font-size:16px;color:var(--muted);margin:0 0 12px}
+.confetti{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:30}
+.confetti i{position:absolute;top:-20px;opacity:0;animation-name:conf;animation-timing-function:cubic-bezier(.2,.6,.4,1);animation-fill-mode:forwards}
+@keyframes conf{0%{opacity:1;transform:translate3d(0,0,0) rotate(0)}85%{opacity:1}100%{opacity:0;transform:translate3d(var(--dx),105vh,0) rotate(var(--r))}}
+/* Viv: pink-led, blush surfaces, deep-green text, olive kept as a small accent */
+:root[data-me="viv"]{--paper:#f7e9e5;--card:#fffaf7;--line:#ecd2cc;--accent-soft:#f1d3ce;--tab-on:#f1d3ce;--v-soft:#f1d3ce}
+:root[data-me="viv"] .app{background:radial-gradient(120% 46% at 50% -8%,rgba(207,138,147,.28),transparent 70%),var(--paper)}
+:root[data-me="viv"] .tabs{border-top-color:var(--line)}
 
 </style>
 </head>
@@ -1236,7 +1246,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v68';
+const APP_V='v69';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -2244,9 +2254,21 @@ async function importShots(files,url){
   }catch(e){toast('Couldn’t read it: '+String(e&&e.message||e).slice(0,100));}
 }
 
+function confetti(ov){
+  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const cols=['#cf8a93','#e6c1bc','#173e2c','#9caf88','#cf8a93','#173e2c'];
+  const box=document.createElement('div');box.className='confetti';
+  for(let i=0;i<70;i++){
+    const s=document.createElement('i'),w=6+Math.random()*7;
+    s.style.cssText='left:'+(Math.random()*100)+'%;width:'+w+'px;height:'+(w*(Math.random()<.5?1:2.2))+'px;background:'+cols[i%cols.length]+';animation-delay:'+(Math.random()*.7)+'s;animation-duration:'+(2.2+Math.random()*1.8)+'s;--dx:'+((Math.random()-.5)*160)+'px;--r:'+(360+Math.random()*720)+'deg;border-radius:'+(Math.random()<.4?'50%':'2px');
+    box.appendChild(s);
+  }
+  ov.appendChild(box);setTimeout(function(){box.remove();},5000);
+}
 function openRate(who,iso){
-  openSheet({title:'How intense was it?',cls:'pop',ovCls:'ovc',ctx:{who:who,iso:iso},
-    body:function(){let h='<div class="rate">';for(let i=1;i<=10;i++)h+='<button data-act="rate" data-v="'+i+'">'+i+'</button>';return h+'</div>';}});
+  const ov=openSheet({title:'Congratulations, workout completed!',cls:'pop',ovCls:'ovc',ctx:{who:who,iso:iso},
+    body:function(){let h='<p class="rate-q">How intense was it?</p><div class="rate">';for(let i=1;i<=10;i++)h+='<button data-act="rate" data-v="'+i+'">'+i+'</button>';return h+'</div>';}});
+  confetti(ov);
 }
 
 // ---- training together: sets ticked on one phone land in both people's logs ----
