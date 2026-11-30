@@ -1236,7 +1236,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v67';
+const APP_V='v68';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1942,7 +1942,6 @@ function settingsBody(){
   if(hl!=='ok'&&/^error/.test(SY.status||''))h+='<span class="small muted" style="overflow-wrap:anywhere">Details: '+esc(SY.status.slice(0,160))+(SY.ktErr?' · shifts: '+esc(SY.ktErr.slice(0,80)):'')+'</span>';
   h+='<div class="srow synrow"><input id="sy-link" class="inp" placeholder="Enter setup link" aria-label="Setup link" autocapitalize="off" autocorrect="off"><button class="btn sm" data-act="sync-save">Sync</button></div>';
   h+='<div class="srow"><span>Reminders</span><button class="sw" data-act="push-toggle" role="switch" aria-checked="'+pushOn()+'" aria-label="Reminders"></button></div>';
-  h+='<div class="srow"><span>Backup</span><button class="btn sm ghost" data-act="backup">Copy</button></div>';
   h+='<div class="srow"><span>User</span>'+seg('me',PEOPLE.map(function(w){return [w,PN[w]];}),me(),'roomy','segme')+'</div>';
   h+='</div>';
   h+='<p class="small muted" style="text-align:center">App version '+APP_V+'</p>';
@@ -2619,7 +2618,6 @@ const ACT={
   'sync-now':function(){syRun();toast('Syncing…');},
   'sync-off':function(){lsDel('gym-sync');lsDel('gym-sync-base');SY.cfg=null;SY.base={};clearTimeout(SY.timer);render(true);toast('Disconnected. Data stays on this device.');},
   'sync-link':function(){const u=location.origin+location.pathname+'#kt='+btoa(unescape(encodeURIComponent(JSON.stringify(SY.cfg))));copyText(u).then(function(){toast('Link copied. Send it to Viv.');});},
-  backup:function(){copyText(JSON.stringify({profiles:S.profiles,sched:S.sched,presets:S.presets,ideas:S.ideas,custom:S.custom,logs:S.logs,weigh:S.weigh})).then(function(){toast('Backup copied');});}
 };
 function getPath(o,path){return path.split('.').reduce(function(t,k){return t==null?t:t[k];},o);}
 
