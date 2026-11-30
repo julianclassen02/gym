@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="format-detection" content="telephone=no">
 <meta name="apple-mobile-web-app-title" content="Gym">
-<meta name="theme-color" content="#eef2f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#06080c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fdfeeb" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#021227" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Gym</title>
@@ -17,26 +17,26 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  --paper:#eef2f7; --card:#ffffff; --ink:#0a1018; --muted:#5b6878; --line:#dce4ee;
-  --accent:#3f7a00; --accent-ink:#ffffff; --accent-soft:#e6f4cf;
-  --j:#2456e6; --j-soft:#e2eaff; --j-ink:#ffffff; --v:#b4208a; --v-soft:#fbe3f2; --v-ink:#ffffff;
-  --good:#0b8a6f; --good-soft:#d8f2ec; --good-ink:#ffffff;
-  --warn:#9a5700; --warn-soft:#fdf0d3; --bad:#d0312d;
-  --glow:rgba(63,122,0,.07);
-  --shadow:0 1px 2px rgba(10,16,24,.05),0 10px 30px rgba(10,16,24,.07);
+  --paper:#fdfeeb; --card:#ffffff; --ink:#021227; --muted:#4f6370; --line:#e1e5c9;
+  --accent:#021227; --accent-ink:#c3e210; --accent-soft:#eaf3a6;
+  --j:#1f4fd8; --j-soft:#e0e9ff; --j-ink:#ffffff; --v:#b0208a; --v-soft:#fbe1f1; --v-ink:#ffffff;
+  --good:#516a00; --good-soft:#eaf3a6; --good-ink:#ffffff;
+  --warn:#8f5200; --warn-soft:#fcefcc; --bad:#c62828;
+  --glow:rgba(195,226,16,.22); --tab-on:#eaf3a6;
+  --shadow:0 1px 2px rgba(2,18,39,.05),0 10px 30px rgba(2,18,39,.08);
   --font-display:'Space Grotesk','Bricolage Grotesque',ui-rounded,system-ui,sans-serif;
   --font-body:'Inter','DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){
   :root{
-    --paper:#06080c; --card:#0f141b; --ink:#edf2f8; --muted:#8693a5; --line:#1b2430;
-    --accent:#c6f432; --accent-ink:#0a1300; --accent-soft:#1a2308;
-    --j:#6f9cff; --j-soft:#122042; --j-ink:#050d22; --v:#ff6fd1; --v-soft:#361230; --v-ink:#2a0620;
-    --good:#38e0b4; --good-soft:#0d2a26; --good-ink:#02150f;
-    --warn:#ffc35c; --warn-soft:#30240b; --bad:#ff6b66;
-    --glow:rgba(198,244,50,.075);
-    --shadow:0 0 0 1px rgba(255,255,255,.015),0 12px 32px rgba(0,0,0,.5);
+    --paper:#021227; --card:#122637; --ink:#fdfeeb; --muted:#93a6ab; --line:#223947;
+    --accent:#c3e210; --accent-ink:#021227; --accent-soft:#2a3f2e;
+    --j:#7fb0ff; --j-soft:#0f2c4d; --j-ink:#021227; --v:#ff80d6; --v-soft:#3a1634; --v-ink:#2a0620;
+    --good:#c3e210; --good-soft:#26391f; --good-ink:#021227;
+    --warn:#ffc35c; --warn-soft:#33290f; --bad:#ff7570;
+    --glow:rgba(195,226,16,.09); --tab-on:transparent;
+    --shadow:0 0 0 1px rgba(253,254,235,.02),0 12px 32px rgba(0,0,0,.45);
     color-scheme:dark;
   }
 }
@@ -209,7 +209,7 @@ details.dd .ddb{padding:4px 0 12px;border-top:1px solid var(--line);display:flex
 .stepper b{min-width:26px;text-align:center}
 code,.code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:block;white-space:pre-wrap;word-break:break-word}
 /* sheets */
-.overlay{position:fixed;inset:0;background:rgba(3,6,10,.6);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:flex;align-items:flex-end;justify-content:center;z-index:20;animation:fade .18s ease-out}
+.overlay{position:fixed;inset:0;background:rgba(2,18,39,.62);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:flex;align-items:flex-end;justify-content:center;z-index:20;animation:fade .18s ease-out}
 .sheet{background:var(--paper);width:100%;max-width:640px;max-height:92%;max-height:92dvh;border-radius:22px 22px 0 0;display:flex;flex-direction:column;animation:rise .22s ease-out}
 .sheet.tall{height:92%;height:92dvh}
 .sheet-head{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 8px;gap:8px}
@@ -337,7 +337,7 @@ h1,h2,h3{letter-spacing:-.025em}
 .tabs{border-top:1px solid var(--line);background:color-mix(in srgb,var(--card) 88%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .tab{font-size:11px;font-weight:500;letter-spacing:.03em}
 .tab[aria-current="page"]{color:var(--accent)}
-.tab[aria-current="page"] svg{filter:drop-shadow(0 0 6px var(--glow))}
+.tab[aria-current="page"] svg{border-radius:50%;box-shadow:0 0 0 5px var(--tab-on),0 0 14px 4px var(--glow)}
 .seg{border-radius:12px;background:var(--card)}
 .seg button[aria-pressed="true"]{box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 55%,transparent),0 4px 14px var(--glow)}
 .pill{letter-spacing:.02em}
@@ -1245,7 +1245,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v62';
+const APP_V='v63';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
