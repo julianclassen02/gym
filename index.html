@@ -368,6 +368,8 @@ html.rotr body{transform:translateX(var(--sw)) rotate(90deg)}
 .nw-t{font-size:30px;font-weight:700;letter-spacing:-.02em}
 .nw-n{font-size:18px;font-weight:600}
 .ld-t{font-size:20px;font-weight:700}
+.sheet.pop{overflow:hidden}
+.sheet.pop .btn{white-space:nowrap;padding-left:12px;padding-right:12px}
 
 </style>
 </head>
@@ -1271,7 +1273,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v7.1';
+const APP_V='v7.2';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -2046,7 +2048,7 @@ function openSheet(o){
 }
 function closeSheet(el){const ov=el?el.closest('.overlay'):layer.lastElementChild;if(ov)ov.remove();}
 function confirmBox(msg,okLabel,onOk,plain){
-  openSheet({title:'Are you sure?',body:function(){return '<p>'+esc(msg)+'</p>';},
+  openSheet({title:'Are you sure?',cls:'pop',ovCls:'ovc',body:function(){return '<p>'+esc(msg)+'</p>';},
     foot:function(){return '<button class="btn ghost" data-act="close">'+(plain?'Back':'Cancel')+'</button><button class="btn"'+(plain?'':' style="background:var(--bad);color:#fff"')+' data-act="confirm-ok">'+esc(okLabel)+'</button>';},ctx:{ok:onOk}});
 }
 function refresh(el){const ov=el&&el.closest?el.closest('.overlay'):null;if(ov)ov._ctx.render();else render(true);}
