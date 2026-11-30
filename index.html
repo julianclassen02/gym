@@ -1285,7 +1285,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v7.13';
+const APP_V='v7.14';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1773,12 +1773,13 @@ function lineChart(pts,o){
   if(!pts.length)return '';
   const all=pts.concat(o.trend||[]);
   const xs=all.map(function(p){return parseISO(p.iso).getTime();}),x0=Math.min.apply(null,xs),x1=Math.max.apply(null,xs);
-  const vs=all.map(function(p){return p.v;});
+  const vs=all.map(function(p){return p.v;});if(o.goal>0)vs.push(o.goal);
   let lo=Math.min.apply(null,vs),hi=Math.max.apply(null,vs);if(hi-lo<1){hi+=1;lo-=1;}const pd=(hi-lo)*.18;lo-=pd;hi+=pd;
   const X=function(t){return L+(x1===x0?(W-L-R)/2:(t-x0)/(x1-x0)*(W-L-R));},Y=function(v){return T+(1-(v-lo)/(hi-lo))*(H-T-B);};
   const fmt=o.fmt||function(v){return String(Math.round(v*10)/10);};
   let s='<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(o.label||'Chart')+'">';
   for(let i=0;i<3;i++){const v=lo+(hi-lo)*i/2,y=Y(v);s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'" stroke="var(--line)" stroke-width="1"/><text x="'+(L-6)+'" y="'+(y+4)+'" text-anchor="end">'+fmt(v)+'</text>';}
+  if(o.goal>0){const gy=Y(o.goal);s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+gy+'" y2="'+gy+'" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="2 4" opacity=".7"/><text x="'+(W-R)+'" y="'+(gy-4)+'" text-anchor="end" style="fill:var(--accent)">'+fmt(o.goal)+' goal</text>';}
   const path=function(a){return a.map(function(p,i){return (i?'L':'M')+X(parseISO(p.iso).getTime()).toFixed(1)+' '+Y(p.v).toFixed(1);}).join(' ');};
   if(o.trend&&o.trend.length>1)s+='<path d="'+path(o.trend)+'" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="4 4"/>';
   if(pts.length>1)s+='<path d="'+path(pts)+'" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>';
@@ -1970,6 +1971,17 @@ function pSteps(who){
     +'<div class="small muted">'+(pick?esc(pick.long):range)+'</div></div>'+barChart(bars,sel)+'</div>';
   return h;
 }
+function goalFor(who){return who==='julian'?75:0;}
+// where the weight trend meets the goal, if it keeps moving the way it has
+function goalKpis(who,tr){
+  const g=goalFor(who);if(!g)return '';
+  let when;
+  if(tr.trend>=g-.2)when='Reached';
+  else if(tr.perWeek==null)when='–';
+  else if(tr.perWeek<.05)when='Not rising';
+  else{const wk=(g-tr.trend)/tr.perWeek;when=wk>104?'2+ years':'~'+fmtShort(addDays(tr.date,Math.round(wk*7)))+' '+parseISO(addDays(tr.date,Math.round(wk*7))).getUTCFullYear();}
+  return '<div class="kpis" style="grid-template-columns:repeat(2,minmax(0,1fr));width:100%;margin-top:8px"><div class="kpi"><b>'+g+'</b><span>goal (kg)</span></div><div class="kpi"><b'+(when.charAt(0)==='~'?' class="est"':'')+'>'+when+'</b><span>reached at this rate</span></div></div>';
+}
 function pWeight(who,c){
   const tr=weightTrend(who);
   // the box starts at this person's last weight, so + and − move from there
@@ -1977,7 +1989,7 @@ function pWeight(who,c){
   let h='<div class="card stack"><div class="label">Weekly weigh-in</div><div class="two">'+stp('Today (kg)','wt',S.wt,.1)+'<div style="display:flex;align-items:flex-end"><button class="btn block" data-act="save-weight" style="height:48px">Save</button></div></div></div>';
   if(!tr)return h+'<div class="note">Weigh in once a week, first thing in the morning is steadiest. The trend (not a single day) is what the Kitchen Table will use for portion sizes later.</div>';
   const ser=tr.series;
-  h+='<div class="card stack">'+rangeBar()+lineChart(inRange(ser).map(function(p){return {iso:p.iso,v:p.v};}),{trend:inRange(ser).map(function(p){return {iso:p.iso,v:p.t};}),label:'Body weight',fmt:function(v){return v.toFixed(1);}})+'<div class="kpis"><div class="kpi"><b>'+tr.last+'</b><span>last (kg)</span></div><div class="kpi"><b>'+tr.trend+'</b><span>trend (kg)</span></div><div class="kpi"><b>'+(tr.perWeek==null?'–':(tr.perWeek>0?'+':'')+tr.perWeek)+'</b><span>kg / week</span></div></div></div>';
+  h+='<div class="card stack">'+rangeBar()+lineChart(inRange(ser).map(function(p){return {iso:p.iso,v:p.v};}),{trend:inRange(ser).map(function(p){return {iso:p.iso,v:p.t};}),label:'Body weight',goal:goalFor(who),fmt:function(v){return v.toFixed(1);}})+'<div class="kpis"><div class="kpi"><b>'+tr.last+'</b><span>last (kg)</span></div><div class="kpi"><b>'+tr.trend+'</b><span>trend (kg)</span></div><div class="kpi"><b>'+(tr.perWeek==null?'–':(tr.perWeek>0?'+':'')+tr.perWeek)+'</b><span>kg / week</span></div></div>'+goalKpis(who,tr)+'</div>';
   return h;
 }
 
