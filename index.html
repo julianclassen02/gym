@@ -8,37 +8,25 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="format-detection" content="telephone=no">
 <meta name="apple-mobile-web-app-title" content="Gym">
-<meta name="theme-color" content="#f5f7f8" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#021227" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f7f3e8"><meta name="color-scheme" content="light">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Gym</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  --paper:#f5f7f8; --card:#ffffff; --ink:#021227; --muted:#4f6370; --line:#dde4e8;
-  --accent:#021227; --accent-ink:#c3e210; --accent-soft:#e7edf0;
-  --j:#223947; --j-soft:#dfe7ec; --j-ink:#fdfeeb; --v:#697d00; --v-soft:#e9f2a0; --v-ink:#ffffff;
-  --good:#223947; --good-soft:#e7edf0; --good-ink:#ffffff;
-  --warn:#8f5200; --warn-soft:#fcefcc; --bad:#c62828;
-  --glow:rgba(34,57,71,.05); --tab-on:#e7edf0;
-  --shadow:0 1px 2px rgba(2,18,39,.05),0 10px 30px rgba(2,18,39,.08);
-  --font-display:'Space Grotesk','Bricolage Grotesque',ui-rounded,system-ui,sans-serif;
-  --font-body:'Inter','DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --paper:#f7f3e8; --card:#fffdf8; --ink:#173e2c; --muted:#5a7266; --line:#e4dccb;
+  --accent:#173e2c; --accent-ink:#f7f3e8; --accent-soft:#e3ead9;
+  --j:#56753f; --j-soft:#e1e9d4; --j-ink:#ffffff; --v:#a8505f; --v-soft:#f4dcd8; --v-ink:#ffffff;
+  --good:#2f6b45; --good-soft:#e1ebd9; --good-ink:#ffffff;
+  --warn:#85560f; --warn-soft:#f6e8c8; --bad:#b3322f;
+  --glow:rgba(156,175,136,.14); --tab-on:#e3ead9;
+  --shadow:0 1px 2px rgba(23,62,44,.05),0 8px 24px rgba(23,62,44,.07);
+  --font-display:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
   color-scheme:light;
-}
-@media (prefers-color-scheme:dark){
-  :root{
-    --paper:#021227; --card:#122637; --ink:#fdfeeb; --muted:#93a6ab; --line:#223947;
-    --accent:#c3e210; --accent-ink:#021227; --accent-soft:#2a3f2e;
-    --j:#fdfeeb; --j-soft:#223947; --j-ink:#021227; --v:#c3e210; --v-soft:#2a3f2e; --v-ink:#021227;
-    --good:#c3e210; --good-soft:#26391f; --good-ink:#021227;
-    --warn:#ffc35c; --warn-soft:#33290f; --bad:#ff7570;
-    --glow:rgba(195,226,16,.09); --tab-on:transparent;
-    --shadow:0 0 0 1px rgba(253,254,235,.02),0 12px 32px rgba(0,0,0,.45);
-    color-scheme:dark;
-  }
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;overscroll-behavior:none}
@@ -209,7 +197,7 @@ details.dd .ddb{padding:4px 0 12px;border-top:1px solid var(--line);display:flex
 .stepper b{min-width:26px;text-align:center}
 code,.code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:block;white-space:pre-wrap;word-break:break-word}
 /* sheets */
-.overlay{position:fixed;inset:0;background:rgba(2,18,39,.62);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:flex;align-items:flex-end;justify-content:center;z-index:20;animation:fade .18s ease-out}
+.overlay{position:fixed;inset:0;background:rgba(14,38,27,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:flex;align-items:flex-end;justify-content:center;z-index:20;animation:fade .18s ease-out}
 .sheet{background:var(--paper);width:100%;max-width:640px;max-height:92%;max-height:92dvh;border-radius:22px 22px 0 0;display:flex;flex-direction:column;animation:rise .22s ease-out}
 .sheet.tall{height:92%;height:92dvh}
 .sheet-head{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 8px;gap:8px}
@@ -328,8 +316,8 @@ details.dd summary .icon-btn{margin-left:4px;flex:none}
 /* ---- skin: clean, futuristic ---- */
 body{font-variant-numeric:tabular-nums;letter-spacing:-.005em}
 .app{background:radial-gradient(120% 46% at 50% -8%,var(--glow),transparent 70%),var(--paper)}
-h1,h2,h3{letter-spacing:-.025em}
-.top h1{font-weight:700;letter-spacing:-.03em}
+h1,h2,h3{letter-spacing:-.02em}
+.top h1{font-weight:700;letter-spacing:-.025em}
 .card{border-radius:16px;border-color:var(--line)}
 .btn{border-radius:12px;letter-spacing:.01em;box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 60%,transparent),0 6px 20px var(--glow)}
 .btn.ghost,.btn.soft,.btn.danger{box-shadow:none}
@@ -1245,7 +1233,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v64';
+const APP_V='v65';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
