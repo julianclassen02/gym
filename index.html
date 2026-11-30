@@ -305,6 +305,12 @@ details.dd summary small{white-space:nowrap}
 .wtx .wi{color:var(--ink)}
 details.dd summary .icon-btn{margin-left:4px;flex:none}
 
+.overlay.ovc{align-items:center;justify-content:center;padding:20px}
+.sheet.pop{border-radius:24px;max-width:420px;width:100%;max-height:80dvh;animation:pop .2s ease-out;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.sheet.pop .sheet-body{padding:12px 22px 26px}
+.sheet.pop .rate button{min-height:64px}
+@keyframes pop{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
+
 </style>
 </head>
 <body>
@@ -1190,7 +1196,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v44';
+const APP_V='v45';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1564,7 +1570,7 @@ function logDefaults(c,who,ex,pe){
 function fmtKg(x){return String(Math.round(x*100)/100);}
 // weight for set k today: the exercise weight, or that set's own weight when set to "per set"
 function setWeight(d,id,k,df){
-  const s=d&&d.ind&&d.ind[id]&&d.sw&&d.sw[id]&&+d.sw[id][k];
+  const s=d&&d.sw&&d.sw[id]&&+d.sw[id][k];
   if(s>0)return s;
   const t=d&&d.wt&&+d.wt[id];
   return t>0?t:(df?df.w:0);
@@ -1577,11 +1583,11 @@ function woSelect(c,cur,act,own,run,rest){
 }
 function exBlock(c,who,ex,e,dl,ox,open,rows,del){
   const id=ex.id,sec=ex.unit==='sec',df=logDefaults(c,who,ex,e),n=setsDone(dl,id);
-  const wt=dl.wt&&+dl.wt[id]>0?+dl.wt[id]:0,hasW=df.w>0||wt>0,edit=hasW&&ex.equip!=='home',eff=wt||df.w,ind=edit&&!!(dl.ind&&dl.ind[id]);
+  const wt=dl.wt&&+dl.wt[id]>0?+dl.wt[id]:0,hasW=df.w>0||wt>0,edit=hasW&&ex.equip!=='home',eff=wt||df.w;
   const rep=df.r+(sec?' s':''),sr=(e.sets||rows)+' × '+rep;
   const x=del?'<button class="icon-btn" data-act="ex-del" data-ex="'+id+'" aria-label="Remove exercise">×</button>':'';
   let h='<details class="dd" data-ex="'+id+'"'+(open?' open':'')+'><summary><span class="nm">'+esc(ex.name)+'</span>';
-  if(edit)h+='<span class="wbox"><input class="wi" inputmode="decimal" data-wt="'+id+'" placeholder="'+fmtKg(df.w)+'" value="'+(wt?fmtKg(wt):'')+'" aria-label="Weight in kg"><i>kg</i></span><div class="seg" role="group"><button data-act="wmode" data-ex="'+id+'" data-val="same" aria-pressed="'+!ind+'">Same</button><button data-act="wmode" data-ex="'+id+'" data-val="set" aria-pressed="'+ind+'">Per set</button></div><small class="muted">'+sr+'</small>';
+  if(edit)h+='<span class="wbox"><input class="wi" inputmode="decimal" data-wt="'+id+'" placeholder="'+fmtKg(df.w)+'" value="'+(wt?fmtKg(wt):'')+'" aria-label="Weight in kg"><i>kg</i></span><small class="muted">'+sr+'</small>';
   else h+='<small class="muted">'+(hasW?fmtKg(eff)+' kg · ':'')+sr+'</small>';
   h+=x;
   h+='</summary><div class="ddb" style="padding:0;gap:0">';
@@ -1589,7 +1595,7 @@ function exBlock(c,who,ex,e,dl,ox,open,rows,del){
     const on=k<=n,sw=dl.sw&&dl.sw[id]&&+dl.sw[id][k]>0?+dl.sw[id][k]:0,u=sec?'':' reps';
     let tx;
     if(!hasW)tx=rep+u;
-    else if(ind)tx='<span class="wbox"><input class="wi sm" inputmode="decimal" data-sw="'+id+'" data-k="'+k+'" placeholder="'+fmtKg(eff)+'" value="'+(sw?fmtKg(sw):'')+'" aria-label="Weight for set '+k+'"><i>kg</i></span><span>· '+rep+u+'</span>';
+    else if(edit)tx='<span class="wbox"><input class="wi sm" inputmode="decimal" data-sw="'+id+'" data-k="'+k+'" placeholder="'+fmtKg(eff)+'" value="'+(sw?fmtKg(sw):'')+'" aria-label="Weight for set '+k+'"><i>kg</i></span><span>· '+rep+u+'</span>';
     else tx='<span><span data-rw="'+id+'">'+fmtKg(eff)+'</span> kg · '+rep+u+'</span>';
     h+='<div class="chk"><button class="box'+(on?' on':'')+'" data-act="'+(on?'untick':'tick')+'" data-ex="'+id+'" data-k="'+k+'" aria-label="Set '+k+'"><i>'+(on?'✓':'')+'</i></button><span class="chk-main" style="padding:10px 0"><b>Set '+k+'</b></span><span class="wtx">'+tx+'</span></div>';
   }
@@ -2146,7 +2152,7 @@ async function importShots(files){
 }
 
 function openRate(who,iso){
-  openSheet({title:'How intense was it?',ctx:{who:who,iso:iso},
+  openSheet({title:'How intense was it?',cls:'pop',ovCls:'ovc',ctx:{who:who,iso:iso},
     body:function(){let h='<div class="rate">';for(let i=1;i<=10;i++)h+='<button data-act="rate" data-v="'+i+'">'+i+'</button>';return h+'</div>';}});
 }
 
@@ -2196,11 +2202,12 @@ function parseKg(v){const x=num(String(v).replace(',','.'));return x>0&&x<1000?M
 function setExWeight(id,v){
   const who=S.who,iso=today(),d=dayLog(who,iso,true),x=parseKg(v),df=dayDefault(who,iso,id);
   d.wt=d.wt||{};if(x>0)d.wt[id]=x;else delete d.wt[id];
+  if(d.sw){delete d.sw[id];if(!Object.keys(d.sw).length)delete d.sw;}
   if(!Object.keys(d.wt).length)delete d.wt;
   setEntries(d,id).forEach(function(e,i){e.w=setWeight(d,id,i+1,df);});
   const eff=x||df.w;
   $$('[data-rw="'+id+'"]').forEach(function(s){s.textContent=fmtKg(eff);});
-  $$('input[data-sw="'+id+'"]').forEach(function(i){i.placeholder=fmtKg(eff);});
+  $$('input[data-sw="'+id+'"]').forEach(function(i){i.value='';i.placeholder=fmtKg(eff);});
   const inp=document.querySelector('input[data-wt="'+id+'"]');if(inp&&!x)inp.value='';
   changed();
 }
@@ -2304,20 +2311,12 @@ const ACT={
     S.sched[iso][who]=Object.assign(S.sched[iso][who]||{},{preset:v});
     changed();render(true);
   },
-  wmode:function(el){
-    const id=el.dataset.ex,who=S.who,iso=today(),d=dayLog(who,iso,true),df=dayDefault(who,iso,id);
-    d.ind=d.ind||{};
-    if(el.dataset.val==='set')d.ind[id]=1;
-    else{delete d.ind[id];if(!Object.keys(d.ind).length)delete d.ind;setEntries(d,id).forEach(function(e,i){e.w=setWeight(d,id,i+1,df);});}
-    (S.openEx=S.openEx||{})[who+id]=true;
-    changed();render(true);
-  },
   'ex-del':function(el){
     const id=el.dataset.ex,who=S.who,iso=today(),d=dayLog(who,iso,false);if(!d)return;
     const go=function(){
       const pw=(d.own&&!d.finished)?null:togetherWith(iso,who);
       dropSets(d,id,0);d.exs=(d.exs||[]).filter(function(x){return x!==id;});
-      [d.wt,d.sw,d.ind].forEach(function(m){if(m)delete m[id];});
+      [d.wt,d.sw].forEach(function(m){if(m)delete m[id];});
       if(pw){const pd=dayLog(pw,iso,false);if(pd){dropSets(pd,id,0);cleanLog(pw,iso);}}
       cleanLog(who,iso);changed();render(true);
     };
