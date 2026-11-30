@@ -287,6 +287,8 @@ details.dd details.sub>summary{font-family:inherit;font-weight:400;font-size:16p
 .rate{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
 .rate button{min-height:56px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:20px}
 .rate button:active{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.exname{display:flex;align-items:center;gap:6px;flex:1;min-width:0;text-align:left;background:none;border:0;padding:6px 0;font-family:var(--font-display);font-weight:600;font-size:17px;overflow-wrap:anywhere}
+.exname i{font-style:normal;color:var(--muted);flex:none}
 
 </style>
 </head>
@@ -1161,7 +1163,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v35';
+const APP_V='v36';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -2007,7 +2009,7 @@ function openPreset(id,draft){
       h+='<div class="field"><label for="pr-u">Link</label><div style="display:flex;gap:8px"><input id="pr-u" class="inp" data-bind="url" value="'+esc(p.url||'')+'" placeholder="Paste a link (optional)" inputmode="url" autocapitalize="off" autocorrect="off" style="flex:1">'+(p.url?'<a class="btn sm soft" href="'+esc(p.url)+'" target="_blank" rel="noopener">Open</a>':'')+'</div></div>';
       p.exercises.forEach(function(e,i){
         const x=exm[e.ex];
-        h+='<div class="card stack"><div class="t" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-family:var(--font-display);font-size:17px">'+esc(x?x.name:e.ex)+'</b><span class="mv"><button data-act="pr-up" data-i="'+i+'" aria-label="Move up">↑</button><button data-act="pr-down" data-i="'+i+'" aria-label="Move down">↓</button><button data-act="pr-del" data-i="'+i+'" aria-label="Remove">✕</button></span></div>'
+        h+='<div class="card stack"><div class="t" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><button class="exname" data-act="pr-swap" data-i="'+i+'" aria-label="Change exercise">'+esc(x?x.name:e.ex)+' <i>⌄</i></button><span class="mv"><button data-act="pr-up" data-i="'+i+'" aria-label="Move up">↑</button><button data-act="pr-down" data-i="'+i+'" aria-label="Move down">↓</button><button data-act="pr-del" data-i="'+i+'" aria-label="Remove">✕</button></span></div>'
           +'<div class="three"><div class="field"><label>Sets</label><input class="inp" inputmode="numeric" data-bind="exercises.'+i+'.sets" value="'+esc(e.sets)+'"></div><div class="field"><label>Reps from</label><input class="inp" inputmode="numeric" data-bind="exercises.'+i+'.lo" value="'+esc(e.lo)+'"></div><div class="field"><label>to</label><input class="inp" inputmode="numeric" data-bind="exercises.'+i+'.hi" value="'+esc(e.hi)+'"></div></div></div>';
       });
       h+='<button class="btn soft block" data-act="pr-add">Add exercise</button>';
@@ -2205,6 +2207,14 @@ const ACT={
   'new-preset':function(){openPreset(null);},
   'pr-up':function(el){const ov=el.closest('.overlay'),a=ov._ctx.d.exercises,i=+el.dataset.i;if(i>0){const t=a[i];a[i]=a[i-1];a[i-1]=t;}ov._ctx.render();},
   'pr-down':function(el){const ov=el.closest('.overlay'),a=ov._ctx.d.exercises,i=+el.dataset.i;if(i<a.length-1){const t=a[i];a[i]=a[i+1];a[i+1]=t;}ov._ctx.render();},
+  'pr-swap':function(el){
+    const ov=el.closest('.overlay'),e=ov._ctx.d.exercises[+el.dataset.i];
+    openPicker(function(id){
+      const c=CX(),exm=exMap(c),was=exm[e.ex],ex=exm[id];
+      if(ex&&(!was||(was.unit==='sec')!==(ex.unit==='sec'))){const rr=repRange(c,'julian',ex,0);e.lo=rr[0];e.hi=rr[1];}
+      e.ex=id;ov._ctx.render();
+    });
+  },
   'pr-del':function(el){const ov=el.closest('.overlay');ov._ctx.d.exercises.splice(+el.dataset.i,1);ov._ctx.render();},
   'pr-add':function(el){
     const ov=el.closest('.overlay');
