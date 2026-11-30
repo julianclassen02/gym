@@ -379,7 +379,7 @@ div.rec.ro{cursor:default;pointer-events:none}
   <header class="top"><div><h1 id="ttl">Schedule</h1><div class="sub" id="sub"></div></div><div id="topact"></div></header>
   <main id="view" aria-live="polite"></main>
   <nav class="tabs" aria-label="Sections">
-    <button class="tab" data-act="tab" data-tab="week"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Week</button>
+    <button class="tab" data-act="tab" data-tab="week"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Schedule</button>
     <button class="tab" data-act="tab" data-tab="log"><svg viewBox="0 0 24 24"><path d="M2.5 9.5v5M5.5 7v10M18.5 7v10M21.5 9.5v5M5.5 12h13"/></svg>Log</button>
     <button class="tab" data-act="tab" data-tab="workouts"><svg viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M9 8.5h6M9 12.5h6M9 16.5h3"/></svg>Workouts</button>
     <button class="tab" data-act="tab" data-tab="progress"><svg viewBox="0 0 24 24"><path d="M3.5 19.5h17"/><path d="M5.5 15l4-4.5 3.5 3 5.5-7"/></svg>Progress</button>
@@ -1046,7 +1046,7 @@ function planWeek(S,ctx,ws){
         }
         r.type=o.preset;
       }
-      if(o.from!=null&&(r.kind==='gym'||r.kind==='run')){r.from=o.from;r.mins=o.mins;r.to=o.from+o.mins;r.edited=true;}
+      if(o.from!=null&&(r.kind==='gym'||r.kind==='run')){r.from=o.from;r.to=o.from+r.mins;r.edited=true;}
     });
     return day;
   });
@@ -1277,7 +1277,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v7.8';
+const APP_V='v7.9';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1588,7 +1588,7 @@ function isDone(who,iso,r){
 }
 function recText(r,c,who){
   const t=r.from!=null?hm(r.from)+'–'+hm(r.to):'';
-  if(r.kind==='gym')return {ic:'🏋️',title:(r.hotel?'Hotel gym · ':'Gym · ')+presetName(c,r.type),sub:[t,(r.edited?'':'~')+r.mins+' min'].filter(Boolean).join(' · '),tag:''};
+  if(r.kind==='gym')return {ic:'🏋️',title:(r.hotel?'Hotel gym · ':'Gym · ')+presetName(c,r.type),sub:[t,'~'+r.mins+' min'].filter(Boolean).join(' · '),tag:''};
   if(r.kind==='run'){
     const b=buildRun(c,who,r);
     return {ic:'🏃',title:b.title,sub:[t,r.mins+' min · '+b.km+' km'].filter(Boolean).join(' · '),
@@ -1714,7 +1714,7 @@ function vNext(who,iso,dl){
   const when=n===1?'tomorrow':'in '+n+' days',t=r.from!=null?hm(r.from)+'–'+hm(r.to):'';
   h+='<div class="card nextwo"><div class="nw-k">Next workout</div><div class="nw-t">'+when+'</div>'
     +'<div class="nw-n">'+esc(presetName(nx.c,r.type))+'</div>'
-    +'<div class="muted">'+[fmtDate(nx.iso),t,(r.edited?'':'~')+r.mins+' min',wo.exercises.length+' exercises',r.together?'with '+PN[who==='julian'?'viv':'julian']:''].filter(Boolean).join(' · ')+'</div></div>';
+    +'<div class="muted">'+[fmtDate(nx.iso),t,'~'+r.mins+' min',wo.exercises.length+' exercises',r.together?'with '+PN[who==='julian'?'viv':'julian']:''].filter(Boolean).join(' · ')+'</div></div>';
   return h+'</div>';
 }
 function vLog(){
@@ -2187,12 +2187,11 @@ function exLine(e,who,cx){
 function tmVal(m){return pad(Math.floor(m/60))+':'+pad(m%60);}
 function tmParse(v){const m=/^(\d{1,2}):(\d{2})/.exec(String(v||''));return m?(+m[1])*60+(+m[2]):null;}
 function saveTimeFrom(ov){
-  const c=ov._ctx,s0=tmParse(c.d.start),e0=tmParse(c.d.end);
-  if(s0==null||e0==null)return;
-  if(e0<=s0){toast('End must be after the start');return;}
+  const c=ov._ctx,s0=tmParse(c.d.start);
+  if(s0==null)return;
   const q=recOf(c.iso,c.d.who),targets=[c.d.who];
   S.sched[c.iso]=S.sched[c.iso]||{};
-  targets.forEach(function(w){S.sched[c.iso][w]=Object.assign(S.sched[c.iso][w]||{},{from:s0,mins:e0-s0});});
+  targets.forEach(function(w){S.sched[c.iso][w]=Object.assign(S.sched[c.iso][w]||{},{from:s0});});
   changed();ov._ctx.render();render(true);
 }
 function recOf(iso,who){const cx=CX(),W=planWeek(S,cx,mondayISO(iso)),day=W.plan.find(function(x){return x.iso===iso;});return {cx:cx,day:day,r:day[who]};}
@@ -2215,7 +2214,7 @@ function openRec(iso,who){
         h+='<div class="card" style="padding:4px 14px">'+wo.exercises.map(function(e){return exLine(e,w,cx);}).join('')+'</div>';
       }
       if(r.kind==='gym'||r.kind==='run'){
-        h+='<div class="card stack"><div class="label">Time</div><div class="two"><div class="field"><label for="tm-s">Start</label><input id="tm-s" class="inp" type="time" step="900" data-bind="start" data-tsave="1" value="'+tmVal(r.from)+'"></div><div class="field"><label for="tm-e">End</label><input id="tm-e" class="inp" type="time" step="900" data-bind="end" data-tsave="1" value="'+tmVal(r.to)+'"></div></div>'
+        h+='<div class="card stack"><div class="label">Time</div><div class="two"><div class="field"><label for="tm-s">Start</label><input id="tm-s" class="inp" type="time" step="900" data-bind="start" data-tsave="1" value="'+tmVal(r.from)+'"></div><div class="field"><label for="tm-e">End</label><input id="tm-e" class="inp" type="time" value="'+tmVal(r.to)+'" disabled></div></div>'
           +(r.edited?'<button class="btn sm ghost" data-act="reset-time">Back to suggested time</button>':'')+'</div>';
       }
       return h;
@@ -2764,7 +2763,7 @@ document.addEventListener('change',function(e){
   if(el.dataset&&el.dataset.sw!==undefined){setSetWeight(el.dataset.sw,+el.dataset.k,el.value);return;}
   if(el.dataset&&el.dataset.sel&&ACT[el.dataset.sel]){el.dataset.id=el.value;ACT[el.dataset.sel](el);return;}
   if(el.dataset&&el.dataset.bind&&(el.type==='checkbox'||el.tagName==='SELECT'))bindVal(el,el.type==='checkbox'?el.checked:el.value);
-  if(el.dataset&&el.dataset.tsave){const ov=el.closest('.overlay');if(ov){bindVal(el,el.value);if(ov._ctx.d.start==null)ov._ctx.d.start=$('#tm-s',ov).value;if(ov._ctx.d.end==null)ov._ctx.d.end=$('#tm-e',ov).value;saveTimeFrom(ov);}}
+  if(el.dataset&&el.dataset.tsave){const ov=el.closest('.overlay');if(ov){bindVal(el,el.value);if(ov._ctx.d.start==null)ov._ctx.d.start=$('#tm-s',ov).value;saveTimeFrom(ov);}}
 });
 document.addEventListener('toggle',function(e){
   const d=e.target;
