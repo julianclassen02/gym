@@ -1277,7 +1277,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v7.9';
+const APP_V='v7.10';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -2722,7 +2722,7 @@ const ACT={
   'reset-time':function(el){
     const c=el.closest('.overlay')._ctx,q=recOf(c.iso,c.d.who),targets=[c.d.who];
     if(S.sched[c.iso]){targets.forEach(function(w){const o=S.sched[c.iso][w];if(o){delete o.from;delete o.mins;if(!Object.keys(o).length)delete S.sched[c.iso][w];}});if(!Object.keys(S.sched[c.iso]).length)delete S.sched[c.iso];}
-    changed();closeSheet(el);render(true);toast('Back to the suggested time');
+    changed();el.closest('.overlay')._ctx.render();render(true);toast('Back to the suggested time');
   },
   'sync-save':function(){
     const lk=($('#sy-link').value||'').trim();
