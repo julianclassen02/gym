@@ -540,19 +540,22 @@ const LIB=[
  X('h_lateral','Band lateral raise','home','lateral',['shoulders'],[],{band:1,ref:'ohp',refK:.3}),
  X('h_row','One-arm kettlebell row','home','hpull',['back'],['biceps'],{kb:2,ref:'row'}),
  X('h_bandrow','Band row','home','hpull',['back'],['biceps'],{band:1.2,ref:'row'}),
- X('h_bandpd','Band lat pulldown','home','vpull',['back'],['biceps'],{band:1.2,ref:'row'}),
+ X('h_bandpd','Band lat pulldown','home','vpull',['back'],['biceps'],{band:1.2,ref:'row',anchor:1}),
  X('h_bandapart','Band pull-apart','home','reardelt',['shoulders'],['back'],{band:.8,ref:'ohp',refK:.5}),
- X('h_bandface','Band face pull','home','reardelt',['shoulders'],['back'],{band:.8,ref:'ohp',refK:.5}),
+ X('h_bandface','Band face pull','home','reardelt',['shoulders'],['back'],{band:.8,ref:'ohp',refK:.5,anchor:1}),
  X('h_curl','Kettlebell / band curl','home','biceps',['biceps'],[],{kb:1,ref:'row',refK:.4}),
  X('h_triext','Kettlebell overhead triceps extension','home','triceps',['triceps'],[],{kb:1,ref:'bench',refK:.35}),
- X('h_bandpush','Band triceps pushdown','home','triceps',['triceps'],[],{band:.8,ref:'bench',refK:.35}),
+ X('h_bandpush','Band triceps pushdown','home','triceps',['triceps'],[],{band:.8,ref:'bench',refK:.35,anchor:1}),
  X('h_plank','Plank','home','core',['core'],[],{unit:'sec',mat:1}),
  X('h_deadbug','Dead bug','home','core',['core'],[],{mat:1}),
  X('h_twist','Kettlebell Russian twist','home','core',['core'],[],{kb:1}),
  X('h_side','Side plank','home','core',['core'],[],{unit:'sec',mat:1}),
  X('h_hollow','Hollow hold','home','core',['core'],[],{unit:'sec',mat:1}),
  X('h_birddog','Bird dog','home','core',['core'],['glutes'],{mat:1}),
- X('h_pallof','Band Pallof press','home','core',['core'],[],{band:.8}),
+ X('h_tap','Plank shoulder tap','home','core',['core'],['shoulders'],{mat:1}),
+ X('h_diamond','Diamond push-up','home','triceps',['triceps'],['chest'],{bw:.6,ref:'bench',refK:.6}),
+ X('h_proney','Prone Y raise','home','reardelt',['shoulders'],['back'],{mat:1}),
+ X('h_pallof','Band Pallof press','home','core',['core'],[],{band:.8,anchor:1}),
  // mobility and recovery: timed, not counted as weekly sets
  X('m_rollquad','Foam roll quads','home','mobility',[],[],{unit:'sec'}),
  X('m_rollglute','Foam roll glutes','home','mobility',[],[],{unit:'sec'}),
@@ -1158,7 +1161,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v34';
+const APP_V='v35';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1972,7 +1975,7 @@ function openPicker(cb){
       let h='<input class="inp" data-filter="1" placeholder="Search exercises" aria-label="Search exercises">';
       if(recent.length)h+='<div class="label">Recent</div>'+recent.filter(function(id){return exm[id];}).map(function(id){return item(exm[id]);}).join('');
       h+='<div class="label">Gym</div>'+exList(c).filter(function(e){return e.equip==='gym'&&!e.custom;}).map(item).join('');
-      h+='<div class="label">Home</div>'+exList(c).filter(function(e){return e.equip==='home'&&!e.custom;}).map(item).join('');
+      h+='<div class="label">Home</div>'+exList(c).filter(function(e){return e.equip==='home'&&!e.custom&&!e.anchor;}).map(item).join('');
       const cu=Object.keys(S.custom).map(function(k){return S.custom[k];});
       if(cu.length)h+='<div class="label">Your own</div>'+cu.map(item).join('');
       return h;
