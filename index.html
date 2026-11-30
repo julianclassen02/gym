@@ -317,6 +317,7 @@ details.dd summary .icon-btn{margin-left:4px;flex:none}
 .item .lnk img{display:block;object-fit:contain}
 .kpi b.est{color:var(--muted);font-weight:500}
 .seg.tight button{flex:1 1 auto}
+.seg.roomy button{padding:11px 16px}
 
 </style>
 </head>
@@ -1214,7 +1215,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v57';
+const APP_V='v58';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1934,7 +1935,7 @@ function settingsBody(){
   h+='</details>';
   h+='<div class="srow"><span>Reminders</span><button class="sw" data-act="push-toggle" role="switch" aria-checked="'+pushOn()+'" aria-label="Reminders"></button></div>';
   h+='<div class="srow"><span>Backup</span><button class="btn sm ghost" data-act="backup">Copy</button></div>';
-  h+='<div class="srow"><span>This phone belongs to</span>'+seg('me',PEOPLE.map(function(w){return [w,PN[w]];}),me(),'','segme')+'</div>';
+  h+='<div class="srow"><span>User</span>'+seg('me',PEOPLE.map(function(w){return [w,PN[w]];}),me(),'roomy','segme')+'</div>';
   h+='</div>';
   h+='<p class="small muted" style="text-align:center">App version '+APP_V+'</p>';
   return '<div class="stack">'+h+'</div>';
