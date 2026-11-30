@@ -258,6 +258,7 @@ code,.code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12p
 
 .srow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;font-size:16px;cursor:default}
 .sect.rows{gap:0;padding:4px 14px}
+.sect.rows>.srow{padding:9px 0}
 .sect.rows>.srow,.sect.rows>details>.srow{border-top:1px solid var(--line)}
 .sect.rows>.srow:first-child{border-top:0}
 .ddb>.srow+.srow,.ddb>details.sub{border-top:1px solid var(--line)}
@@ -1213,7 +1214,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v56';
+const APP_V='v57';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
