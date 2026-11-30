@@ -1163,7 +1163,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v36';
+const APP_V='v37';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1806,9 +1806,9 @@ function openSheet(o){
   layer.appendChild(ov);ov._ctx.render();return ov;
 }
 function closeSheet(el){const ov=el?el.closest('.overlay'):layer.lastElementChild;if(ov)ov.remove();}
-function confirmBox(msg,okLabel,onOk){
+function confirmBox(msg,okLabel,onOk,plain){
   openSheet({title:'Are you sure?',body:function(){return '<p>'+esc(msg)+'</p>';},
-    foot:function(){return '<button class="btn ghost" data-act="close">Cancel</button><button class="btn" style="background:var(--bad);color:#fff" data-act="confirm-ok">'+esc(okLabel)+'</button>';},ctx:{ok:onOk}});
+    foot:function(){return '<button class="btn ghost" data-act="close">'+(plain?'Back':'Cancel')+'</button><button class="btn"'+(plain?'':' style="background:var(--bad);color:#fff"')+' data-act="confirm-ok">'+esc(okLabel)+'</button>';},ctx:{ok:onOk}});
 }
 function refresh(el){const ov=el&&el.closest?el.closest('.overlay'):null;if(ov)ov._ctx.render();else render(true);}
 
@@ -2002,7 +2002,8 @@ function openPreset(id,draft){
   const c=CX(),cur=id?getPreset(c,id):null;
   const d=draft||(cur?clone(cur):{id:'u_'+uid(),name:'',exercises:[]});
   const isDefault=DEF_PRESETS.indexOf(d.id)>=0,edited=!!S.presets[d.id];
-  openSheet({title:cur?'Edit workout':'New workout',cls:'tall',ctx:{d:d},
+  const snap=JSON.stringify(d);
+  openSheet({title:cur?'Edit workout':'New workout',cls:'tall',ctx:{d:d},guard:function(c){return !cur||JSON.stringify(c.d)!==snap;},
     body:function(c){
       const p=c.d,exm=exMap(CX());
       let h='<div class="field"><label for="pr-n">Name</label><input id="pr-n" class="inp" data-bind="name" value="'+esc(p.name)+'" placeholder="e.g. Pull day"></div>';
@@ -2081,7 +2082,11 @@ function openRate(who,iso){
 
 // ---- actions ----
 const ACT={
-  close:function(el){closeSheet(el);},
+  close:function(el){
+    const ov=el.closest('.overlay');
+    if(ov&&ov._o&&ov._o.guard&&ov._o.guard(ov._ctx)){confirmBox('Your changes will be discarded.','Discard',function(){ov.remove();});return;}
+    closeSheet(el);
+  },
   'confirm-ok':function(el){const ov=el.closest('.overlay'),f=ov._ctx.ok;closeSheet(el);if(f)f();},
   tab:function(el){S.tab=el.dataset.tab;$$('.overlay').forEach(function(o){o.remove();});render();},
   settings:function(){openSettings();},
@@ -2221,13 +2226,15 @@ const ACT={
     openPicker(function(id){const c=CX(),ex=exMap(c)[id],rr=repRange(c,'julian',ex,0);ov._ctx.d.exercises.push({ex:id,sets:3,lo:rr[0],hi:rr[1]});ov._ctx.render();});
   },
   'preset-save':function(el){
-    const c=el.closest('.overlay')._ctx,p=c.d,name=String(p.name||'').trim();
+    const ov=el.closest('.overlay'),c=ov._ctx,p=c.d,name=String(p.name||'').trim();
     if(!name){toast('Give the workout a name');return;}
     p.exercises.forEach(function(e){e.sets=Math.max(1,Math.round(num(e.sets))||3);e.lo=Math.max(1,Math.round(num(e.lo))||8);e.hi=Math.max(e.lo,Math.round(num(e.hi))||e.lo);});
     if(!p.exercises.length){toast('Add at least one exercise');return;}
-    S.presets[p.id]={id:p.id,name:name,exercises:p.exercises};
-    const u=fixUrl(p.url);if(u)S.presets[p.id].url=u;
-    changed();closeSheet(el);render(true);
+    confirmBox('Save these changes?','Save',function(){
+      S.presets[p.id]={id:p.id,name:name,exercises:p.exercises};
+      const u=fixUrl(p.url);if(u)S.presets[p.id].url=u;
+      changed();ov.remove();render(true);
+    },true);
   },
   'preset-reset':function(el){
     const c=el.closest('.overlay')._ctx;delete S.presets[c.d.id];changed();closeSheet(el);render(true);
