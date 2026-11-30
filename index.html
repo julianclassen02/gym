@@ -1219,7 +1219,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v60';
+const APP_V='v61';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1961,7 +1961,7 @@ function copyText(t){
 }
 function openSheet(o){
   const ov=document.createElement('div');ov.className='overlay';
-  ov.innerHTML='<div class="sheet '+(o.cls||'')+'" role="dialog" aria-modal="true" aria-label="'+esc(o.title)+'"><div class="sheet-head"><h2 class="sh-t"></h2><button class="icon-btn" data-act="close" aria-label="Close">×</button></div><div class="sheet-body"></div><div class="sheet-foot" hidden></div></div>';
+  ov.innerHTML='<div class="sheet '+(o.cls||'')+'" role="dialog" aria-modal="true" aria-label="'+esc(o.title)+'"><div class="sheet-head"><h2 class="sh-t"></h2><button class="icon-btn" data-act="'+(o.xAct||'close')+'" aria-label="Close">×</button></div><div class="sheet-body"></div><div class="sheet-foot" hidden></div></div>';
   ov.querySelector('.sh-t').textContent=o.title;
   if(o.ovCls)ov.classList.add(o.ovCls);
   ov._ctx=Object.assign({ov:ov,d:{}},o.ctx||{});ov._o=o;
@@ -2104,7 +2104,7 @@ function saveTimeFrom(ov){
 function recOf(iso,who){const cx=CX(),W=planWeek(S,cx,mondayISO(iso)),day=W.plan.find(function(x){return x.iso===iso;});return {cx:cx,day:day,r:day[who]};}
 function openRec(iso,who){
   if(recOf(iso,who).day.together)who=me();
-  openSheet({title:fmtDate(iso),cls:'tall',ctx:{iso:iso,d:{who:who}},
+  openSheet({title:fmtDate(iso),cls:'tall',xAct:'rec-discard',ctx:{iso:iso,d:{who:who},snap:JSON.stringify(S.sched[iso]||null)},
     body:function(c){
       const q=recOf(c.iso,c.d.who),cx=q.cx,day=q.day,w=c.d.who,r=q.r;
       let h='';
@@ -2128,7 +2128,7 @@ function openRec(iso,who){
     },
     foot:function(c){
       const r=recOf(c.iso,c.d.who).r;
-      return '<button class="btn ghost" data-act="close">Close</button>'+(r.kind==='gym'?'<button class="btn" data-act="rec-log">Start logging</button>':'');
+      return '<button class="btn ghost" data-act="rec-save">Save</button>'+(r.kind==='gym'?'<button class="btn" data-act="rec-log">Start logging</button>':'');
     }});
 }
 
@@ -2317,6 +2317,19 @@ const ACT={
     const ov=el.closest('.overlay');
     if(ov&&ov._o&&ov._o.guard&&ov._o.guard(ov._ctx)){confirmBox('Your changes will be discarded.','Discard',function(){ov.remove();});return;}
     closeSheet(el);
+  },
+  'rec-discard':function(el){
+    const ov=el.closest('.overlay'),c=ov._ctx;
+    if(JSON.stringify(S.sched[c.iso]||null)===c.snap){ov.remove();return;}
+    confirmBox('Your changes will be discarded.','Discard',function(){
+      const s=JSON.parse(c.snap);if(s)S.sched[c.iso]=s;else delete S.sched[c.iso];
+      changed();ov.remove();render(true);
+    });
+  },
+  'rec-save':function(el){
+    const ov=el.closest('.overlay'),c=ov._ctx;
+    if(JSON.stringify(S.sched[c.iso]||null)===c.snap){ov.remove();return;}
+    confirmBox('Save your changes to this workout?','Save',function(){ov.remove();toast('Saved');},true);
   },
   'confirm-ok':function(el){const ov=el.closest('.overlay'),f=ov._ctx.ok;closeSheet(el);if(f)f();},
   tab:function(el){S.tab=el.dataset.tab;$$('.overlay').forEach(function(o){o.remove();});render();},
