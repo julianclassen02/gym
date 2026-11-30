@@ -290,6 +290,18 @@ details.dd details.sub>summary{font-family:inherit;font-weight:400;font-size:16p
 .exname{display:flex;align-items:center;gap:6px;flex:1;min-width:0;text-align:left;background:none;border:0;padding:6px 0;font-family:var(--font-display);font-weight:600;font-size:17px;overflow-wrap:anywhere}
 .exname i{font-style:normal;color:var(--muted);flex:none}
 
+.wr{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:none}
+.wbox{display:inline-flex;align-items:center;gap:4px}
+.wbox i{font-style:normal;color:var(--muted);font-size:14px;font-weight:500}
+.wi{width:66px;min-height:40px;padding:0 8px;text-align:right;border:1px solid var(--line);border-radius:10px;background:var(--paper);font-weight:600;font-size:16px;color:var(--ink)}
+.wi::placeholder{color:var(--muted);opacity:.85;font-weight:500}
+.wi.sm{width:58px;min-height:36px;font-size:15px}
+.wmode{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px;color:var(--muted)}
+.wmode .seg{width:170px}
+.wmode .seg button{padding:8px 4px;font-size:13px}
+.wtx{display:flex;align-items:center;gap:4px}
+details.dd summary .icon-btn{margin-left:8px;flex:none}
+
 </style>
 </head>
 <body>
@@ -523,7 +535,7 @@ const LIB=[
  X('g_curl','Dumbbell curl','gym','biceps',['biceps'],[]),
  X('g_hammer','Hammer curl','gym','biceps',['biceps'],[]),
  X('g_cablecrunch','Cable crunch','gym','core',['core'],[]),
- X('g_hangraise','Hanging knee raise','gym','core',['core'],[]),
+ X('g_hangraise','Hanging knee raise','gym','core',['core'],[],{bwEx:true}),
  X('g_plank','Plank','gym','core',['core'],[],{unit:'sec'}),
  // home: 12 kg kettlebell, bands, mat only
  X('h_goblet','Goblet squat (kettlebell)','home','squat',['quads'],['glutes','core'],{kb:1,bw:.8,ref:'squat'}),
@@ -711,11 +723,23 @@ function nextStep(ctx,who,ex,boost){
   if(r<lo)return 'Last '+w+' kg × '+r+' – stay put and build back to '+lo+'+';
   return 'Last '+w+' kg × '+r+' – aim for '+(r+1)+' reps at '+w+' kg';
 }
+// exercises without their own calibration are sized from the lift they resemble (x that lift's max)
+const AUTO={g_legpress:['squat',1.3],g_goblet:['squat',.3],g_hipthrust:['deadlift',.7],g_legcurl:['deadlift',.25],g_legext:['squat',.4],g_lunge:['squat',.2],g_bss:['squat',.2],g_calf:['squat',.7],
+  g_incdb:['bench',.3],g_machpress:['bench',.7],g_dbpress:['ohp',.4],g_fly:['bench',.2],g_lateral:['ohp',.15],g_pushdown:['bench',.3],g_ohext:['bench',.25],
+  g_pulldown:['row',1],g_cablerow:['row',.9],g_dbrow:['row',.45],g_facepull:['row',.3],g_curl:['row',.2],g_hammer:['row',.2],g_cablecrunch:['squat',.3]};
+const MUSREF={chest:['bench',.5],back:['row',.6],shoulders:['ohp',.4],biceps:['row',.25],triceps:['bench',.3],quads:['squat',.5],hamstrings:['deadlift',.4],glutes:['deadlift',.5],calves:['squat',.6],core:['squat',.3]};
+function refOf(ex){
+  if(ex.ref)return [ex.ref,ex.refK||1];
+  if(AUTO[ex.id])return AUTO[ex.id];
+  if(ex.custom&&ex.equip!=='home'&&ex.pri&&MUSREF[ex.pri[0]])return MUSREF[ex.pri[0]];
+  return null;
+}
 function suggestLoad(ctx,who,ex,repsTarget){
-  if(ex.equip==='home'||!ex.ref)return null;
-  const prof=ctx.profiles[who],m=maxOf(prof,ex.ref);
+  if(ex.equip==='home'||ex.unit==='sec'||ex.bwEx)return null;
+  const rf=refOf(ex);if(!rf)return null;
+  const prof=ctx.profiles[who],m=maxOf(prof,rf[0]);
   const rir=prof.intensity==='gentle'?3:prof.intensity==='push'?1:2;
-  const kg=m.kg*(ex.refK||1)/(1+(repsTarget+rir)/30);
+  const kg=m.kg*rf[1]/(1+(repsTarget+rir)/30);
   return {kg:Math.max(2.5,r25(kg)),est:m.est};
 }
 // Have recent home sets been easy? Raise reps one step at a time until about half the sets hit the top again.
@@ -1163,7 +1187,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v40';
+const APP_V='v41';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1522,14 +1546,23 @@ function setLine(e){
   return (w?e.w+' kg × '+e.r:e.r+(sec?' s':' reps'))+(n>1?' × '+n+' sets':'');
 }
 function logDefaults(c,who,ex,pe){
-  const h=exHistory(c,who,ex.id);
+  const h=exHistory(c,who,ex.id).filter(function(x){return x.iso<today();});
+  let w=0,r=null;
   if(h.length){
-    const b=bestSet(h[0].entries)||h[0].entries[0];let w=+b.w||0,r=+b.r||pe.lo;
+    const b=bestSet(h[0].entries)||h[0].entries[0];w=+b.w||0;r=+b.r||pe.lo;
     if(ex.unit!=='sec'&&w>0&&r>=pe.hi){w+=ex.lower?5:2.5;r=pe.lo;}
-    return {w:w,r:r};
   }
-  const sl=suggestLoad(c,who,ex,pe.lo+1);
-  return {w:sl?sl.kg:0,r:ex.unit==='sec'?pe.lo:pe.lo+1};
+  if(!(w>0)){const sl=suggestLoad(c,who,ex,pe.lo+1);w=sl?sl.kg:(ex.equip==='home'&&ex.kb?((c.kit&&c.kit.kb)||12):0);}
+  if(r==null)r=ex.unit==='sec'?pe.lo:pe.lo+1;
+  return {w:w,r:r};
+}
+function fmtKg(x){return String(Math.round(x*100)/100);}
+// weight for set k today: the exercise weight, or that set's own weight when set to "per set"
+function setWeight(d,id,k,df){
+  const s=d&&d.ind&&d.ind[id]&&d.sw&&d.sw[id]&&+d.sw[id][k];
+  if(s>0)return s;
+  const t=d&&d.wt&&+d.wt[id];
+  return t>0?t:(df?df.w:0);
 }
 function setsDone(dl,id){return dl.entries.filter(function(e){return e.ex===id;}).reduce(function(t,e){return t+(+e.n||1);},0);}
 function woSelect(c,cur,act,own,run,rest){
@@ -1539,11 +1572,20 @@ function woSelect(c,cur,act,own,run,rest){
 }
 function exBlock(c,who,ex,e,dl,ox,open,rows,del){
   const id=ex.id,sec=ex.unit==='sec',df=logDefaults(c,who,ex,e),n=setsDone(dl,id);
-  const lab=(df.w>0?df.w+' kg · ':'')+df.r+(sec?' s':' reps');
-  let h='<details class="dd" data-ex="'+id+'"'+(open?' open':'')+'><summary><span>'+esc(ex.name)+'<br><small class="muted" style="font-weight:400;font-size:13px">'+esc(lab)+'</small></span>'+(del?'<button class="icon-btn" data-act="ex-del" data-ex="'+id+'" aria-label="Remove exercise">×</button>':'<span class="small muted">'+Math.min(n,rows)+'/'+rows+'</span>')+'</summary><div class="ddb" style="padding:0;gap:0">';
+  const wt=dl.wt&&+dl.wt[id]>0?+dl.wt[id]:0,hasW=df.w>0||wt>0,eff=wt||df.w,ind=!!(dl.ind&&dl.ind[id]);
+  const rep=df.r+(sec?' s':'');
+  const wbox=hasW?'<span class="wbox"><input class="wi" inputmode="decimal" data-wt="'+id+'" placeholder="'+fmtKg(df.w)+'" value="'+(wt?fmtKg(wt):'')+'" aria-label="Weight in kg"><i>kg</i></span>':'';
+  const right=del?wbox+'<button class="icon-btn" data-act="ex-del" data-ex="'+id+'" aria-label="Remove exercise">×</button>'
+    :'<span class="wr">'+wbox+'<small class="muted">'+(e.sets||rows)+' × '+rep+'</small></span>';
+  let h='<details class="dd" data-ex="'+id+'"'+(open?' open':'')+'><summary><span>'+esc(ex.name)+'</span>'+right+'</summary><div class="ddb" style="padding:0;gap:0">';
+  if(hasW)h+='<div class="wmode"><span>Weight</span><div class="seg" role="group"><button data-act="wmode" data-ex="'+id+'" data-val="same" aria-pressed="'+!ind+'">Same</button><button data-act="wmode" data-ex="'+id+'" data-val="set" aria-pressed="'+ind+'">Per set</button></div></div>';
   for(let k=1;k<=rows;k++){
-    const on=k<=n;
-    h+='<div class="chk"><button class="box'+(on?' on':'')+'" data-act="'+(on?'untick':'tick')+'" data-ex="'+id+'" data-k="'+k+'" aria-label="Set '+k+'"><i>'+(on?'✓':'')+'</i></button><span class="chk-main" style="padding:10px 0"><b>Set '+k+'</b></span><span class="small muted" style="padding-right:6px">'+esc(lab)+'</span></div>';
+    const on=k<=n,sw=dl.sw&&dl.sw[id]&&+dl.sw[id][k]>0?+dl.sw[id][k]:0;
+    let tx;
+    if(!hasW)tx=rep+(sec?'':' reps');
+    else if(ind)tx='<span class="wbox"><input class="wi sm" inputmode="decimal" data-sw="'+id+'" data-k="'+k+'" placeholder="'+fmtKg(eff)+'" value="'+(sw?fmtKg(sw):'')+'" aria-label="Weight for set '+k+'"><i>kg</i></span> · '+rep+(sec?'':' reps');
+    else tx='<span data-rw="'+id+'">'+fmtKg(eff)+'</span> kg · '+rep+(sec?'':' reps');
+    h+='<div class="chk"><button class="box'+(on?' on':'')+'" data-act="'+(on?'untick':'tick')+'" data-ex="'+id+'" data-k="'+k+'" aria-label="Set '+k+'"><i>'+(on?'✓':'')+'</i></button><span class="chk-main" style="padding:10px 0"><b>Set '+k+'</b></span><span class="small muted wtx" style="padding-right:6px">'+tx+'</span></div>';
   }
   return h+'</div></details>';
 }
@@ -2116,7 +2158,7 @@ function addSets(w,iso,id,k,df){
     const n=setsDone(d,id)+1,sid=id+'#'+n;
     if(d.entries.some(function(e){return e.id===sid;}))break;
     delete d.del[sid];
-    d.entries.push({id:sid,ex:id,w:df.w,r:df.r,n:1,t:Date.now()});
+    d.entries.push({id:sid,ex:id,w:setWeight(d,id,n,df),r:df.r,n:1,t:Date.now()});
   }
   if(!Object.keys(d.del).length)delete d.del;
   delete d.finished;
@@ -2131,6 +2173,38 @@ function dropSets(d,id,keep){
   }
   if(!Object.keys(d.del).length)delete d.del;
   delete d.finished;
+}
+
+function peFor(c,w,r,ex,own){
+  const rr=repRange(c,w,ex,0);let pe={lo:rr[0],hi:rr[1]};
+  if(!own&&r&&r.kind==='gym'){const wo=buildWorkout(c,w,r),f=wo.exercises.find(function(e){return e.ex.id===ex.id;});if(f)pe=f;}
+  return pe;
+}
+function dayDefault(who,iso,id){
+  const q=recOf(iso,who),c=q.cx,ex=exMap(c)[id],d=dayLog(who,iso,false);
+  return logDefaults(c,who,ex,peFor(c,who,q.r,ex,!!(d&&d.own&&!d.finished)));
+}
+function setEntries(d,id){const out=[];d.entries.forEach(function(e){if(e.ex!==id)return;const n=+e.n||1;for(let i=0;i<n;i++)out.push(e);});return out;}
+function parseKg(v){const x=num(String(v).replace(',','.'));return x>0&&x<1000?Math.round(x*100)/100:0;}
+// change the weight for the whole exercise (sets with their own weight keep it)
+function setExWeight(id,v){
+  const who=S.who,iso=today(),d=dayLog(who,iso,true),x=parseKg(v),df=dayDefault(who,iso,id);
+  d.wt=d.wt||{};if(x>0)d.wt[id]=x;else delete d.wt[id];
+  if(!Object.keys(d.wt).length)delete d.wt;
+  setEntries(d,id).forEach(function(e,i){e.w=setWeight(d,id,i+1,df);});
+  const eff=x||df.w;
+  $$('[data-rw="'+id+'"]').forEach(function(s){s.textContent=fmtKg(eff);});
+  $$('input[data-sw="'+id+'"]').forEach(function(i){i.placeholder=fmtKg(eff);});
+  const inp=document.querySelector('input[data-wt="'+id+'"]');if(inp&&!x)inp.value='';
+  changed();
+}
+function setSetWeight(id,k,v){
+  const who=S.who,iso=today(),d=dayLog(who,iso,true),x=parseKg(v),df=dayDefault(who,iso,id);
+  d.sw=d.sw||{};d.sw[id]=d.sw[id]||{};if(x>0)d.sw[id][k]=x;else delete d.sw[id][k];
+  if(!Object.keys(d.sw[id]).length)delete d.sw[id];if(!Object.keys(d.sw).length)delete d.sw;
+  const e=setEntries(d,id)[k-1];if(e)e.w=setWeight(d,id,k,df);
+  const inp=document.querySelector('input[data-sw="'+id+'"][data-k="'+k+'"]');if(inp&&!x)inp.value='';
+  changed();
 }
 
 // ---- actions ----
@@ -2182,15 +2256,10 @@ const ACT={
     const id=el.dataset.ex,who=S.who,iso=today(),q=recOf(iso,who),c=q.cx,ex=exMap(c)[id];
     if(!ex)return;
     const d0=dayLog(who,iso,false),own=!!(d0&&d0.own&&!d0.finished);
-    const peFor=function(w,r){
-      const rr=repRange(c,w,ex,0);let pe={lo:rr[0],hi:rr[1]};
-      if(!own&&r&&r.kind==='gym'){const wo=buildWorkout(c,w,r),f=wo.exercises.find(function(e){return e.ex.id===id;});if(f)pe=f;}
-      return pe;
-    };
-    const k=setsDone(dayLog(who,iso,true),id)+1;
-    addSets(who,iso,id,k,logDefaults(c,who,ex,peFor(who,q.r)));
+    const d=dayLog(who,iso,true),k=setsDone(d,id)+1;
+    addSets(who,iso,id,k,logDefaults(c,who,ex,peFor(c,who,q.r,ex,own)));
     const pw=own?null:togetherWith(iso,who);
-    if(pw){const pr=recOf(iso,pw).r;addSets(pw,iso,id,k,logDefaults(c,pw,ex,peFor(pw,pr)));}
+    if(pw){const pr=recOf(iso,pw).r;addSets(pw,iso,id,k,logDefaults(c,pw,ex,peFor(c,pw,pr,ex,false)));}
     (S.openEx=S.openEx||{})[who+id]=true;
     changed();render(true);
   },
@@ -2229,11 +2298,20 @@ const ACT={
     S.sched[iso][who]=Object.assign(S.sched[iso][who]||{},{preset:v});
     changed();render(true);
   },
+  wmode:function(el){
+    const id=el.dataset.ex,who=S.who,iso=today(),d=dayLog(who,iso,true),df=dayDefault(who,iso,id);
+    d.ind=d.ind||{};
+    if(el.dataset.val==='set')d.ind[id]=1;
+    else{delete d.ind[id];if(!Object.keys(d.ind).length)delete d.ind;setEntries(d,id).forEach(function(e,i){e.w=setWeight(d,id,i+1,df);});}
+    (S.openEx=S.openEx||{})[who+id]=true;
+    changed();render(true);
+  },
   'ex-del':function(el){
     const id=el.dataset.ex,who=S.who,iso=today(),d=dayLog(who,iso,false);if(!d)return;
     const go=function(){
       const pw=(d.own&&!d.finished)?null:togetherWith(iso,who);
       dropSets(d,id,0);d.exs=(d.exs||[]).filter(function(x){return x!==id;});
+      [d.wt,d.sw,d.ind].forEach(function(m){if(m)delete m[id];});
       if(pw){const pd=dayLog(pw,iso,false);if(pd){dropSets(pd,id,0);cleanLog(pw,iso);}}
       cleanLog(who,iso);changed();render(true);
     };
@@ -2429,12 +2507,14 @@ document.addEventListener('input',function(e){
 });
 document.addEventListener('change',function(e){
   const el=e.target;
+  if(el.dataset&&el.dataset.wt!==undefined){setExWeight(el.dataset.wt,el.value);return;}
+  if(el.dataset&&el.dataset.sw!==undefined){setSetWeight(el.dataset.sw,+el.dataset.k,el.value);return;}
   if(el.dataset&&el.dataset.sel&&ACT[el.dataset.sel]){el.dataset.id=el.value;ACT[el.dataset.sel](el);return;}
   if(el.dataset&&el.dataset.bind&&(el.type==='checkbox'||el.tagName==='SELECT'))bindVal(el,el.type==='checkbox'?el.checked:el.value);
   if(el.dataset&&el.dataset.tsave){const ov=el.closest('.overlay');if(ov){bindVal(el,el.value);if(ov._ctx.d.start==null)ov._ctx.d.start=$('#tm-s',ov).value;if(ov._ctx.d.end==null)ov._ctx.d.end=$('#tm-e',ov).value;saveTimeFrom(ov);}}
 });
 document.addEventListener('toggle',function(e){const d=e.target;if(d&&d.matches&&d.matches('details[data-ex]')){(S.openEx=S.openEx||{})[S.who+d.dataset.ex]=d.open;}},true);
-document.addEventListener('keydown',function(e){if(e.key==='Escape'&&layer.lastElementChild)layer.lastElementChild.remove();});
+document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.dataset&&(e.target.dataset.wt!==undefined||e.target.dataset.sw!==undefined)){e.target.blur();return;}if(e.key==='Escape'&&layer.lastElementChild)layer.lastElementChild.remove();});
 
 function init(){
   loadLocal();seedWeights();seedWorkouts();seedWorkouts2();syStart();
