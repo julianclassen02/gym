@@ -1219,7 +1219,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v59';
+const APP_V='v60';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1900,6 +1900,7 @@ function woItems(){
   const c=CX(),q=String(S.woq||'').toLowerCase().trim(),exm=exMap(c);
   const list=presetList(c).filter(function(p){return !q||p.name.toLowerCase().indexOf(q)>=0||p.exercises.some(function(e){return exm[e.ex]&&exm[e.ex].name.toLowerCase().indexOf(q)>=0;});});
   if(!list.length)return '<p class="muted" style="text-align:center">No workouts found</p>';
+  list.sort(function(a,b){return a.name.localeCompare(b.name,undefined,{sensitivity:'base',numeric:true});});
   return list.map(function(p){
     const st=presetStats(c,p),it=presetIntensity(c,p,st);
     return '<div class="item"><button class="nm" data-act="edit-preset" data-id="'+p.id+'"><b>'+esc(p.name)+'</b><small>'+st.n+' exercise'+(st.n===1?'':'s')+' · '+st.mins+' min · '+(it.est?'~':'')+it.v.toFixed(1)+'/10</small></button>'+(p.url?'<a class="lnk" href="'+esc(p.url)+'" target="_blank" rel="noopener" aria-label="Open link">'+linkIcon(p.url)+'</a>':'')+'</div>';
