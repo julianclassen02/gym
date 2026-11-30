@@ -338,6 +338,7 @@ h1,h2,h3{letter-spacing:-.02em}
 
 /* Viv's phone: soft rose base */
 :root[data-me="viv"]{--accent:#cf8a93;--accent-text:#9a4553;--accent-ink:#173e2c;--accent-soft:#f6e3e0;--glow:rgba(207,138,147,.16)}
+.synrow{gap:8px}.synrow .inp{flex:1;min-width:0;min-height:44px;padding:8px 12px}
 
 </style>
 </head>
@@ -1235,7 +1236,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v66';
+const APP_V='v67';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1505,7 +1506,7 @@ function render(keep){
   const view=$('#view'),tabs=$('.tabs');
   const st=keep?view.scrollTop:0;
   if(!S.setupDone){
-    tabs.classList.add('hide');$('#ttl').textContent='Gym';$('#sub').textContent='Calibration';$('#topact').innerHTML='';
+    tabs.classList.add('hide');$('#ttl').textContent='Gym';$('#sub').textContent='';$('#topact').innerHTML='';
     view.innerHTML=vSetup();view.scrollTop=0;return;
   }
   tabs.classList.remove('hide');
@@ -1521,20 +1522,10 @@ function render(keep){
 
 // ---- first screen: calibration for each person ----
 function vSetup(){
-  const both=PEOPLE.every(function(w){return S.profiles[w].cal;});
-  const meOk=S.me&&S.profiles[S.me].cal;
-  let h='<div class="welcome"><h2>Set the baseline for each of you</h2>'
-   +'<p class="muted">A few numbers each. They set how hard the same workout feels for Julian and for Viv. Everything can be changed later in Settings, top right.</p>'
-   +'<div class="set-lbl">Who is holding this phone?</div>'+'<div class="seg" role="group">'+PEOPLE.map(function(w){return '<button data-act="set-me" data-val="'+w+'" aria-pressed="'+(S.me===w)+'">'+PN[w]+'</button>';}).join('')+'</div>'
-   +'<div class="set-lbl">Calibration</div>';
-  PEOPLE.forEach(function(w){
-    const p=S.profiles[w];
-    h+='<button class="pcard" data-act="cal" data-who="'+w+'"><span class="av '+who2cls(w)+'">'+PN[w][0]+'</span><span style="flex:1"><b>'+PN[w]+'</b><span>'+esc(profSummary(w))+'</span></span>'+(p.cal?pill('Done','good'):pill('Start'))+'</button>';
-  });
-  h+='<button class="btn block" data-act="setup-done"'+(meOk?'':' disabled')+'>Continue</button>';
-  if(!meOk)h+='<p class="small muted">Choose who is holding this phone and calibrate them to continue. '+(both?'':'The other person can calibrate later.')+'</p>';
-  h+='<div class="note">Shifts are shared with Kitchen Table. If it is connected on this phone, they appear automatically.</div></div>';
-  return h;
+  return '<div class="welcome"><h2>Welcome</h2>'
+   +'<div class="seg" role="group">'+PEOPLE.map(function(w){return '<button data-act="set-me" data-val="'+w+'" aria-pressed="'+(S.me===w)+'">'+PN[w]+'</button>';}).join('')+'</div>'
+   +'<div class="field"><input class="inp" inputmode="decimal" data-su="1" placeholder="Weight (kg)" aria-label="Weight in kg" value="'+esc(S.suBw||'')+'"></div>'
+   +'<button class="btn block" data-act="setup-done">Continue</button></div>';
 }
 
 // ---- week ----
@@ -1946,15 +1937,10 @@ function settingsBody(){
   h+='<div class="sect rows">';
   h+='<div class="srow" data-act="sync-now" role="button" tabindex="0"><span>Household sync</span><span class="syline-t '+hl+'"><i></i><span id="sy-status">'+esc(syLabel())+'</span></span></div>';
   if(hl==='fix'){
-    h+='<span class="small muted">'+(syPerm()?'Supabase needs one permission on the gym table. In Supabase → SQL Editor run: grant select, insert, update, delete on public.gym_docs to anon;':SY.tableMissing?'The gym table in Supabase is not set up yet. See the README for the one-time SQL.':'Check the connection below.')+'</span>';
+    h+='<span class="small muted">'+(syPerm()?'Supabase needs one permission on the gym table. In Supabase → SQL Editor run: grant select, insert, update, delete on public.gym_docs to anon;':SY.tableMissing?'The gym table in Supabase is not set up yet. See the README for the one-time SQL.':'Check the setup link.')+'</span>';
   }
   if(hl!=='ok'&&/^error/.test(SY.status||''))h+='<span class="small muted" style="overflow-wrap:anywhere">Details: '+esc(SY.status.slice(0,160))+(SY.ktErr?' · shifts: '+esc(SY.ktErr.slice(0,80)):'')+'</span>';
-  h+='<details class="sub"'+(hl==='off'?' open':'')+'><summary class="srow"><span>Connection</span></summary>';
-  h+='<div class="field"><label for="sy-link">Easiest: paste Kitchen Table\'s setup link</label><input id="sy-link" class="inp" placeholder="https://…#kt=…" autocapitalize="off" autocorrect="off"></div>';
-  h+='<div class="field"><label for="sy-url">Project URL</label><input id="sy-url" class="inp" placeholder="https://xxxx.supabase.co" autocapitalize="off" autocorrect="off" value="'+esc(SY.cfg?SY.cfg.url:'')+'"></div><div class="field"><label for="sy-key">Anon key</label><input id="sy-key" class="inp" placeholder="'+(SY.cfg?'saved, leave empty to keep':'sb_publishable_…')+'" autocapitalize="off" autocorrect="off"></div><div class="field"><label for="sy-code">Household code</label><input id="sy-code" class="inp" autocapitalize="off" autocorrect="off" value="'+esc(SY.cfg?SY.cfg.code:'')+'"></div>';
-  h+='<button class="btn block" data-act="sync-save">Save connection</button>';
-  if(SY.cfg)h+='<div class="row-actions"><button class="btn sm ghost" data-act="sync-link">Copy setup link for Viv</button><button class="btn sm danger" data-act="sync-off">Disconnect</button></div>';
-  h+='</details>';
+  h+='<div class="srow synrow"><input id="sy-link" class="inp" placeholder="Enter setup link" aria-label="Setup link" autocapitalize="off" autocorrect="off"><button class="btn sm" data-act="sync-save">Sync</button></div>';
   h+='<div class="srow"><span>Reminders</span><button class="sw" data-act="push-toggle" role="switch" aria-checked="'+pushOn()+'" aria-label="Reminders"></button></div>';
   h+='<div class="srow"><span>Backup</span><button class="btn sm ghost" data-act="backup">Copy</button></div>';
   h+='<div class="srow"><span>User</span>'+seg('me',PEOPLE.map(function(w){return [w,PN[w]];}),me(),'roomy','segme')+'</div>';
@@ -2354,7 +2340,14 @@ const ACT={
   'set-me':function(el){S.me=el.dataset.val;S.who=S.me;lsSet('gym-me',S.me);render(true);},
   cal:function(el){openCal(el.dataset.who);},
   'cal-save':function(el){saveCal(el.closest('.overlay')._ctx);},
-  'setup-done':function(){S.setupDone=true;lsSet('gym-setup','1');S.who=me();S.tab='week';changed();render();},
+  'setup-done':function(){
+    const w=S.me,bw=num(S.suBw);
+    if(!w){toast('Choose who you are');return;}
+    if(!(bw>25&&bw<250)){toast('Enter your weight in kg');return;}
+    const p=S.profiles[w];p.bw=bw;p.cal=true;p.calAt=today();
+    LIFTS.forEach(function(l){if(!p.lifts[l[0]])p.lifts[l[0]]={w:null,r:1};});
+    const wk=S.weigh[w];if(!Object.keys(wk).some(function(k){return k>=addDays(today(),-3);}))wk[today()]=bw;
+    S.setupDone=true;lsSet('gym-setup','1');S.who=me();S.tab='week';changed();render();},
   wk:function(el){S.weekOff=Math.max(wkMin(),S.weekOff+ +el.dataset.d);render(true);},
   'this-week':function(){S.weekOff=0;render();},
   filter:function(el){S.filter=el.dataset.val;render(true);},
@@ -2618,10 +2611,8 @@ const ACT={
   },
   'sync-save':function(){
     const lk=($('#sy-link').value||'').trim();
-    let c=null;
-    if(lk){c=syFromLink(lk);if(!c){toast('That link does not look like a setup link');return;}}
-    else c=syClean({url:$('#sy-url').value,key:$('#sy-key').value||(SY.cfg&&SY.cfg.key)||'',code:$('#sy-code').value});
-    if(!c){toast('Paste the setup link, or fill in the URL, key and household code');return;}
+    if(!lk){if(SY.cfg){syRun();toast('Syncing…');}else toast('Enter the setup link');return;}
+    const c=syFromLink(lk);if(!c){toast('That link does not look like a setup link');return;}
     lsSet('gym-sync',JSON.stringify(c));SY.cfg=c;SY.auth=null;SY.base={};lsDel('gym-sync-base');SY.status='';SY.tableMissing=false;SY.ktFrom=false;
     syTimers();syRun();render(true);toast('Connecting…');
   },
@@ -2647,6 +2638,7 @@ document.addEventListener('click',function(e){
 });
 document.addEventListener('input',function(e){
   const el=e.target;
+  if(el.dataset&&el.dataset.su){S.suBw=el.value;return;}
   if(el.dataset&&el.dataset.wq){S.woq=el.value;const l=document.getElementById('wo-list');if(l)l.innerHTML=woItems();return;}
   if(el.dataset&&el.dataset.bind&&el.type!=='checkbox'&&el.tagName!=='SELECT')bindVal(el,el.value);
   if(el.dataset&&el.dataset.filter){const q=el.value.toLowerCase().trim();$$('[data-name]',el.closest('.overlay')||document).forEach(function(b){b.hidden=!!q&&b.dataset.name.indexOf(q)<0&&b.getAttribute('aria-pressed')!=='true';});}
