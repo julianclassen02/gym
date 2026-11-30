@@ -1095,7 +1095,7 @@ const S={
   profiles:{julian:mergeProfile('julian'),viv:mergeProfile('viv')},
   plans:{julian:null,viv:null},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
   logs:{julian:{},viv:{}},weigh:{julian:{},viv:{}},steps:{julian:{},viv:{}},link:{},
-  me:null,tab:'week',filter:'both',who:'julian',weekOff:0,logDate:null,ptab:'sets',pWeekOff:0,pEx:null,
+  me:null,tab:'week',filter:'both',who:'julian',weekOff:0,logDate:null,ptab:'cal',pWeekOff:0,pEx:null,
   draft:{ex:null,w:'',r:''},
   setupDone:false
 };
@@ -1212,7 +1212,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v52';
+const APP_V='v53';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1747,9 +1747,11 @@ function pCal(who,c){
       +cells.map(function(iso){
         if(!iso)return '<span></span>';
         const n=finishedOn(who,iso);if(n)done.push([iso,n]);
-        return '<span style="height:42px;display:flex;align-items:center;justify-content:center;border-radius:12px;font-size:15px;'+(n?'background:var(--accent);color:var(--accent-ink);font-weight:600':'')+(iso===t&&!n?';box-shadow:inset 0 0 0 1.5px var(--accent)':'')+'">'+(+iso.slice(8))+'</span>';
+        const st='height:42px;display:flex;align-items:center;justify-content:center;border-radius:12px;font-size:15px;'+(n?'background:var(--accent);color:var(--accent-ink);font-weight:600':'')+(iso===t&&!n?';box-shadow:inset 0 0 0 1.5px var(--accent)':'')+(n&&cal.sel===iso?';box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--accent)':'');
+        return n?'<button data-act="calday" data-d="'+iso+'" style="'+st+';border:0;padding:0" aria-label="'+esc(fmtDate(iso)+', '+n)+'">'+(+iso.slice(8))+'</button>':'<span style="'+st+'">'+(+iso.slice(8))+'</span>';
       }).join('')+'</div></div>';
-    if(done.length)body+='<div class="card" style="padding:0 14px">'+done.map(function(x){return '<div class="setrow" style="grid-template-columns:78px 1fr"><span class="small muted">'+fmtDate(x[0])+'</span><b>'+esc(x[1])+'</b></div>';}).join('')+'</div>';
+    const pick=done.find(function(x){return x[0]===cal.sel;});
+    if(pick)body+='<div class="card" style="padding:0 14px"><div class="setrow" style="grid-template-columns:78px 1fr"><span class="small muted">'+fmtDate(pick[0])+'</span><b>'+esc(pick[1])+'</b></div></div>';
     h+='';
   }else{
     const y=tp.getUTCFullYear()+cal.off;label=String(y);let total=0,mh='';
@@ -2465,7 +2467,8 @@ const ACT={
   },
   segset:function(el){const ov=el.closest('.overlay');if(ov){setPath(ov._ctx.d,el.dataset.path,el.dataset.val);ov._ctx.render();}},
   calmode:function(el){S.cal={mode:el.dataset.val,off:0};render(true);},
-  calnav:function(el){const c=S.cal||(S.cal={mode:'month',off:0}),d=+el.dataset.d;c.off=d===0?0:Math.max(calMin(c.mode),c.off+d);render(true);},
+  calday:function(el){const c=S.cal||(S.cal={mode:'month',off:0});c.sel=c.sel===el.dataset.d?null:el.dataset.d;render(true);},
+  calnav:function(el){const c=S.cal||(S.cal={mode:'month',off:0}),d=+el.dataset.d;c.off=d===0?0:Math.max(calMin(c.mode),c.off+d);c.sel=null;render(true);},
   'push-on':async function(){
     if(!SY.cfg){toast('Connect sync first.');return;}
     if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){toast('Open the app from the Home Screen icon first.');return;}
