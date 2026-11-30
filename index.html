@@ -1158,7 +1158,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v33';
+const APP_V='v34';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1682,7 +1682,8 @@ function pStrength(who,c){
   const cp=calPoint(who,sel);
   if(!ser.length&&exHistory(c,who,sel).length){ser=repSeries(c,who,sel);mode='reps';}
   else if(cp){ser=[cp].concat(ser.filter(function(p){return p.iso>cp.iso;}));}
-  let h='<div class="chips">'+ids.map(function(id){return '<button class="chip" data-act="pex" data-id="'+id+'" aria-pressed="'+(id===sel)+'">'+esc(exm[id].name.replace(/ \(.*\)/,''))+'</button>';}).join('')+'</div>';
+  let h='<input class="inp" data-filter="1" type="search" placeholder="Search exercises" aria-label="Search exercises" autocapitalize="off" autocorrect="off">';
+  h+='<div class="chips">'+ids.map(function(id){return '<button class="chip" data-act="pex" data-id="'+id+'" data-name="'+esc((exm[id].name+' '+(exm[id].pri||[]).map(function(m){return MNAME[m]||m;}).join(' ')).toLowerCase())+'" aria-pressed="'+(id===sel)+'">'+esc(exm[id].name.replace(/ \(.*\)/,''))+'</button>';}).join('')+'</div>';
   h+='<div class="card stack"><div class="set-hd"><span><b>'+esc(ex.name)+'</b><span>'+(mode==='e1rm'?'Estimated one-rep max from your best set each day':'Best reps in a set each day')+(cp&&mode==='e1rm'?(cp.def?' · dotted grey dot is a novice estimate':' · hollow dot is your calibration'):'')+'</span></span></div>';
   if(ser.length){
     h+=rangeBar()+lineChart(inRange(ser),{label:ex.name+' trend',fmt:function(v){return String(Math.round(v));}});
@@ -1967,7 +1968,7 @@ function openPicker(cb){
       const who=S.who,recent=[],seen={};
       Object.keys(S.logs[who]).sort().reverse().forEach(function(iso){(S.logs[who][iso].entries||[]).slice().reverse().forEach(function(e){if(!seen[e.ex]&&recent.length<6){seen[e.ex]=1;recent.push(e.ex);}});});
       const exm=exMap(c);
-      const item=function(e){return '<button class="item" data-act="pick-choose" data-id="'+e.id+'" data-name="'+esc(e.name.toLowerCase())+'"><span class="nm"><b>'+esc(e.name)+'</b><small>'+esc(e.pri.map(function(m){return MNAME[m]||m;}).join(', '))+(e.equip==='home'?' · home kit':e.equip==='gym'?'':' · custom')+'</small></span></button>';};
+      const item=function(e){return '<button class="item" data-act="pick-choose" data-id="'+e.id+'" data-name="'+esc((e.name+' '+(e.pri||[]).map(function(m){return MNAME[m]||m;}).join(' ')).toLowerCase())+'"><span class="nm"><b>'+esc(e.name)+'</b><small>'+esc(e.pri.map(function(m){return MNAME[m]||m;}).join(', '))+(e.equip==='home'?' · home kit':e.equip==='gym'?'':' · custom')+'</small></span></button>';};
       let h='<input class="inp" data-filter="1" placeholder="Search exercises" aria-label="Search exercises">';
       if(recent.length)h+='<div class="label">Recent</div>'+recent.filter(function(id){return exm[id];}).map(function(id){return item(exm[id]);}).join('');
       h+='<div class="label">Gym</div>'+exList(c).filter(function(e){return e.equip==='gym'&&!e.custom;}).map(item).join('');
@@ -2326,7 +2327,7 @@ document.addEventListener('input',function(e){
   const el=e.target;
   if(el.dataset&&el.dataset.wq){S.woq=el.value;const l=document.getElementById('wo-list');if(l)l.innerHTML=woItems();return;}
   if(el.dataset&&el.dataset.bind&&el.type!=='checkbox'&&el.tagName!=='SELECT')bindVal(el,el.value);
-  if(el.dataset&&el.dataset.filter){const q=el.value.toLowerCase().trim();$$('[data-name]',el.closest('.overlay')).forEach(function(b){b.hidden=q&&b.dataset.name.indexOf(q)<0;});}
+  if(el.dataset&&el.dataset.filter){const q=el.value.toLowerCase().trim();$$('[data-name]',el.closest('.overlay')||document).forEach(function(b){b.hidden=!!q&&b.dataset.name.indexOf(q)<0&&b.getAttribute('aria-pressed')!=='true';});}
 });
 document.addEventListener('change',function(e){
   const el=e.target;
