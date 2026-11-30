@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="format-detection" content="telephone=no">
 <meta name="apple-mobile-web-app-title" content="Gym">
-<meta name="theme-color" content="#f7f3e8"><meta name="color-scheme" content="light">
+<meta name="theme-color" content="#edf1e4"><meta name="color-scheme" content="light">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Gym</title>
@@ -17,12 +17,12 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  --paper:#f7f3e8; --card:#fffdf8; --ink:#173e2c; --muted:#5a7266; --line:#e4dccb;
-  --accent:#173e2c; --accent-text:#173e2c; --accent-ink:#f7f3e8; --accent-soft:#e3ead9;
-  --j:#56753f; --j-soft:#e1e9d4; --j-ink:#ffffff; --v:#a8505f; --v-soft:#f1d3ce; --v-ink:#ffffff;
+  --paper:#edf1e4; --card:#fafcf6; --ink:#173e2c; --muted:#56705f; --line:#d4dfc7;
+  --accent:#173e2c; --accent-text:#173e2c; --accent-ink:#f7f3e8; --accent-soft:#dbe6cd;
+  --j:#56753f; --j-soft:#dbe6cd; --j-ink:#ffffff; --v:#a8505f; --v-soft:#f1d3ce; --v-ink:#ffffff;
   --good:#2f6b45; --good-soft:#e1ebd9; --good-ink:#ffffff;
   --warn:#85560f; --warn-soft:#f6e8c8; --bad:#b3322f;
-  --glow:rgba(156,175,136,.14); --tab-on:#e3ead9;
+  --glow:rgba(156,175,136,.3); --tab-on:#dbe6cd;
   --shadow:0 1px 2px rgba(23,62,44,.05),0 8px 24px rgba(23,62,44,.07);
   --font-display:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
   --font-body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
@@ -1246,7 +1246,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v69';
+const APP_V='v7.0';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1513,6 +1513,7 @@ const TITLES={week:['This week'],log:['Log'],workouts:['Workouts'],progress:['Pr
 function gearBtn(){const w=me();return '<button class="icon-btn ring" data-act="settings" aria-label="Settings" style="font-family:var(--font-display);font-weight:700;font-size:19px;color:var(--'+who2cls(w)+');background:var(--'+who2cls(w)+'-soft);border-color:transparent">'+PN[w][0]+'</button>';}
 function render(keep){
   document.documentElement.dataset.me=me();
+  const tc=document.querySelector('meta[name=theme-color]');if(tc)tc.content=me()==='viv'?'#f7e9e5':'#edf1e4';
   const view=$('#view'),tabs=$('.tabs');
   const st=keep?view.scrollTop:0;
   if(!S.setupDone){
