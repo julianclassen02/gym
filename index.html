@@ -918,7 +918,13 @@ function planWeek(S,ctx,ws){
     PEOPLE.forEach(function(w){
       const o=sc[d]&&sc[d][w],r=day[w];
       if(!o)return;
-      if(o.preset==='__run'){
+      if(o.preset==='__rest'){
+        if(r.kind!=='rest'){
+          r.kind='rest';r.hard=false;r.hotel=false;r.blocked=[];r.why=['Rest day'];r.from=null;r.to=null;r.mins=0;r.together=false;
+          const po=day[w==='julian'?'viv':'julian'];if(po.together){po.together=false;po.why=[];}
+          day.together=false;
+        }
+      }else if(o.preset==='__run'){
         if(r.kind!=='run'){
           const a=w==='julian'?aj:avv;
           r.kind='run';r.runType=r.together?'together':'easy';r.hard=false;r.mins=30;r.hotel=false;r.blocked=[];r.why=[];
@@ -1152,7 +1158,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v32';
+const APP_V='v33';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1503,10 +1509,10 @@ function logDefaults(c,who,ex,pe){
   return {w:sl?sl.kg:0,r:ex.unit==='sec'?pe.lo:pe.lo+1};
 }
 function setsDone(dl,id){return dl.entries.filter(function(e){return e.ex===id;}).reduce(function(t,e){return t+(+e.n||1);},0);}
-function woSelect(c,cur,act,own,run){
+function woSelect(c,cur,act,own,run,rest){
   return '<select class="sel" data-sel="'+act+'" aria-label="Choose workout">'+(cur?'':'<option value="" selected disabled>Choose workout</option>')
     +presetList(c).map(function(p){return '<option value="'+p.id+'"'+(cur===p.id?' selected':'')+'>'+esc(p.name)+'</option>';}).join('')
-    +(run?'<option value="__run"'+(cur==='__run'?' selected':'')+'>Run</option>':'')+(own?'<option value="__own"'+(cur==='__own'?' selected':'')+'>Own workout</option>':'')+'</select>';
+    +(rest?'<option value="__rest"'+(cur==='__rest'?' selected':'')+'>Rest day</option>':'')+(run?'<option value="__run"'+(cur==='__run'?' selected':'')+'>Run</option>':'')+(own?'<option value="__own"'+(cur==='__own'?' selected':'')+'>Own workout</option>':'')+'</select>';
 }
 function exBlock(c,who,ex,e,dl,ox,open,rows){
   const id=ex.id,sec=ex.unit==='sec',df=logDefaults(c,who,ex,e),n=setsDone(dl,id);
@@ -1931,7 +1937,7 @@ function openRec(iso,who){
       let h='';
       const x=recText(r,cx,w);
       const pick=r.kind==='gym'||r.kind==='run'||r.kind==='rest';
-      if(pick)h+=woSelect(cx,r.kind==='gym'?r.type:r.kind==='run'?'__run':'','choose-preset',false,true);
+      if(pick)h+=woSelect(cx,r.kind==='gym'?r.type:r.kind==='run'?'__run':'__rest','choose-preset',false,true,true);
       else h+='<div><h3 style="font-size:22px">'+esc(x.title)+'</h3></div>';
       if(r.kind!=='gym'&&r.kind!=='run'){
         (r.why||[]).forEach(function(t){if(t)h+='<div class="note">'+esc(t)+'</div>';});
@@ -2186,7 +2192,7 @@ const ACT={
     changed();render(true);
   },
   'choose-preset':function(el){
-    const ov=el.closest('.overlay'),c=ov._ctx,q=recOf(c.iso,c.d.who),targets=q.r.together?PEOPLE:[c.d.who];
+    const ov=el.closest('.overlay'),c=ov._ctx,q=recOf(c.iso,c.d.who),targets=(q.r.together&&el.dataset.id!=='__rest')?PEOPLE:[c.d.who];
     S.sched[c.iso]=S.sched[c.iso]||{};
     targets.forEach(function(w){S.sched[c.iso][w]=Object.assign(S.sched[c.iso][w]||{},{preset:el.dataset.id});});
     changed();ov._ctx.render();render(true);
