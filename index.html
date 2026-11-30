@@ -1048,6 +1048,13 @@ function planWeek(S,ctx,ws){
       }
       if(o.from!=null&&(r.kind==='gym'||r.kind==='run')){r.from=o.from;r.to=o.from+r.mins;r.edited=true;}
     });
+    // one source for a workout's length: the same figure the Workouts list shows
+    PEOPLE.forEach(function(w){
+      const r=day[w],pr=r&&r.kind==='gym'&&r.type?getPreset(ctx,r.type):null;
+      if(!pr)return;
+      const st=presetStats(ctx,pr);r.mins=st.mins;r.mlog=!!st.logged;
+      if(r.from!=null)r.to=r.from+r.mins;
+    });
     return day;
   });
   const res={days:days,plan:out,julian:pj,viv:pv};
@@ -1277,7 +1284,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v7.10';
+const APP_V='v7.12';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1588,7 +1595,7 @@ function isDone(who,iso,r){
 }
 function recText(r,c,who){
   const t=r.from!=null?hm(r.from)+'–'+hm(r.to):'';
-  if(r.kind==='gym')return {ic:'🏋️',title:(r.hotel?'Hotel gym · ':'Gym · ')+presetName(c,r.type),sub:[t,'~'+r.mins+' min'].filter(Boolean).join(' · '),tag:''};
+  if(r.kind==='gym')return {ic:'🏋️',title:(r.hotel?'Hotel gym · ':'Gym · ')+presetName(c,r.type),sub:[t,(r.mlog?'':'~')+r.mins+' min'].filter(Boolean).join(' · '),tag:''};
   if(r.kind==='run'){
     const b=buildRun(c,who,r);
     return {ic:'🏃',title:b.title,sub:[t,r.mins+' min · '+b.km+' km'].filter(Boolean).join(' · '),
@@ -1714,7 +1721,7 @@ function vNext(who,iso,dl){
   const when=n===1?'tomorrow':'in '+n+' days',t=r.from!=null?hm(r.from)+'–'+hm(r.to):'';
   h+='<div class="card nextwo"><div class="nw-k">Next workout</div><div class="nw-t">'+when+'</div>'
     +'<div class="nw-n">'+esc(presetName(nx.c,r.type))+'</div>'
-    +'<div class="muted">'+[fmtDate(nx.iso),t,'~'+r.mins+' min',wo.exercises.length+' exercises',r.together?'with '+PN[who==='julian'?'viv':'julian']:''].filter(Boolean).join(' · ')+'</div></div>';
+    +'<div class="muted">'+[fmtDate(nx.iso),t,(r.mlog?'':'~')+r.mins+' min',wo.exercises.length+' exercises',r.together?'with '+PN[who==='julian'?'viv':'julian']:''].filter(Boolean).join(' · ')+'</div></div>';
   return h+'</div>';
 }
 function vLog(){
