@@ -1224,6 +1224,12 @@ function seedWorkouts(){
   });});
   lsSet('gym-seed-wo1','1');persistLocal();
 }
+// Julian is building back toward 75 kg: weekly set targets raised to the hypertrophy range (about 10-16 hard sets per muscle a week), once.
+function seedTargets(){
+  const p=S.profiles&&S.profiles.julian;if(!p||p.tgv)return;
+  Object.assign(p.targets,{chest:12,back:14,shoulders:10,biceps:8,triceps:8,quads:12,hamstrings:10,glutes:8,calves:8,core:6});
+  p.tgv=1;changed();
+}
 function seedWorkouts2(){
   if(lsGet('gym-seed-wo2')==='1')return;
   if(!S.logs.viv['2026-11-24'])S.logs.viv['2026-11-24']={entries:[],finished:true,wk:'Home gym'};
@@ -1285,7 +1291,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v7.14';
+const APP_V='v7.15';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -2818,7 +2824,7 @@ lockRotation();
 document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.dataset&&(e.target.dataset.wt!==undefined||e.target.dataset.sw!==undefined)){e.target.blur();return;}if(e.key==='Escape'&&layer.lastElementChild)layer.lastElementChild.remove();});
 
 function init(){
-  loadLocal();seedWeights();seedWorkouts();seedWorkouts2();syStart();
+  loadLocal();seedWeights();seedWorkouts();seedWorkouts2();seedTargets();syStart();
   S.who=me();
   if(location.hash==='#log')S.tab='log';
   else if(location.hash==='#weigh'){S.tab='progress';S.ptab='weight';}
