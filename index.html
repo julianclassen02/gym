@@ -318,6 +318,10 @@ details.dd summary .icon-btn{margin-left:4px;flex:none}
 .kpi b.est{color:var(--muted);font-weight:500}
 .seg.tight button{flex:1 1 auto}
 .seg.roomy button{padding:11px 16px}
+.ddb{gap:0!important}
+.ddb>.srow{padding:9px 0}
+.ddb>details.sub>summary.srow{padding:9px 0}
+.ddb>details.sub>.srow{padding:5px 0}
 
 </style>
 </head>
@@ -1215,7 +1219,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v58';
+const APP_V='v59';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
