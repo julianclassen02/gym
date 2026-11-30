@@ -311,6 +311,9 @@ details.dd summary .icon-btn{margin-left:4px;flex:none}
 .sheet.pop .rate button{min-height:64px}
 @keyframes pop{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
 
+.item>button.nm{background:none;border:0;padding:0;text-align:left;font:inherit;color:inherit;align-self:stretch;display:flex;flex-direction:column;justify-content:center}
+.item .lnk{flex:none;width:44px;height:44px;margin:-6px -6px -6px 0;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--accent)}
+
 </style>
 </head>
 <body>
@@ -1196,7 +1199,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v45';
+const APP_V='v46';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1807,18 +1810,13 @@ function woItems(){
   if(!list.length)return '<p class="muted" style="text-align:center">No workouts found</p>';
   return list.map(function(p){
     const st=presetStats(c,p),it=presetIntensity(c,p,st);
-    return '<button class="item" data-act="edit-preset" data-id="'+p.id+'"><span class="nm"><b>'+esc(p.name)+'</b><small>'+st.n+' exercise'+(st.n===1?'':'s')+' · '+st.mins+' min · '+(it.est?'~':'')+it.v.toFixed(1)+'/10</small></span></button>';
+    return '<div class="item"><button class="nm" data-act="edit-preset" data-id="'+p.id+'"><b>'+esc(p.name)+'</b><small>'+st.n+' exercise'+(st.n===1?'':'s')+' · '+st.mins+' min · '+(it.est?'~':'')+it.v.toFixed(1)+'/10</small></button>'+(p.url?'<a class="lnk" href="'+esc(p.url)+'" target="_blank" rel="noopener" aria-label="Open link"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></a>':'')+'</div>';
   }).join('');
 }
 function vWorkouts(){
   let h='<div class="stack" style="padding-bottom:84px"><input id="wo-q" class="inp" data-wq="1" type="search" placeholder="Search workouts" aria-label="Search workouts" value="'+esc(S.woq||'')+'" autocapitalize="off" autocorrect="off">';
   h+='<div class="stack" id="wo-list">'+woItems()+'</div>';
-  const ideas=Object.keys(S.ideas).map(function(k){return S.ideas[k];});
-  h+='<details class="dd ideas"><summary><span>Workout ideas</span><span class="qty">'+ideas.length+'</span></summary><div class="ddb">';
-  ideas.forEach(function(i){
-    h+='<div class="srow"><a class="idl" href="'+esc(i.url)+'" target="_blank" rel="noopener">'+esc(i.name)+'</a><span class="row-actions"><button class="btn sm ghost" data-act="idea-use" data-id="'+i.id+'">Make workout</button><button class="icon-btn" data-act="idea-del" data-id="'+i.id+'" aria-label="Remove">×</button></span></div>';
-  });
-  h+='<div class="row-actions"><button class="btn sm soft" data-act="idea-add">Add link</button><button class="btn sm soft" data-act="idea-shot">From screenshot</button></div></div></details></div>';
+  h+='</div>';
   return h+'<button class="fab" data-act="new-preset" aria-label="New workout">+</button>';
 }
 
@@ -2121,7 +2119,7 @@ function shrink(file){
     img.src=url;
   });
 }
-async function importShots(files){
+async function importShots(files,url){
   if(!SY.cfg){toast('Connect sync first.');return;}
   if(files.length>4)files=files.slice(0,4);
   toast('Reading the workout…');
@@ -2147,7 +2145,7 @@ async function importShots(files){
     if(!ex.length){toast('No workout found in that image.');return;}
     if(Object.keys(made).length)changed();
     S.tab='workouts';$$('.overlay').forEach(function(o){o.remove();});render(true);
-    openPreset(null,{id:'u_'+uid(),name:String(w.name||'Imported workout').slice(0,60),exercises:ex});
+    openPreset(null,{id:'u_'+uid(),name:String(w.name||'Imported workout').slice(0,60),url:url||'',exercises:ex});
   }catch(e){toast('Couldn’t read it: '+String(e&&e.message||e).slice(0,100));}
 }
 
@@ -2370,7 +2368,21 @@ const ACT={
     changed();ov._ctx.render();render(true);
   },
   'edit-preset':function(el){openPreset(el.dataset.id);},
-  'new-preset':function(){openPreset(null);},
+  'new-preset':function(){
+    openSheet({title:'New workout',cls:'pop',ovCls:'ovc',body:function(){return '<div class="stack"><button class="btn" data-act="new-shot">From screenshot</button><button class="btn soft" data-act="new-manual">Manual</button></div>';}});
+  },
+  'new-manual':function(el){closeSheet(el);openPreset(null);},
+  'new-shot':function(el){
+    closeSheet(el);
+    openSheet({title:'From screenshot',cls:'pop',ovCls:'ovc',ctx:{d:{url:''}},
+      body:function(c){return '<div class="field"><label for="ns-u">Link (optional)</label><input id="ns-u" class="inp" data-bind="url" value="'+esc(c.d.url)+'" placeholder="Paste the video link" inputmode="url" autocapitalize="off" autocorrect="off"></div><button class="btn" data-act="shot-pick">Choose screenshot</button>';}});
+  },
+  'shot-pick':function(el){
+    const c=el.closest('.overlay')._ctx,u=fixUrl(c.d.url);
+    const i=document.createElement('input');i.type='file';i.accept='image/*';i.multiple=true;
+    i.onchange=function(){const f=Array.prototype.slice.call(i.files||[]);if(f.length)importShots(f,u);};
+    i.click();
+  },
   'pr-up':function(el){const ov=el.closest('.overlay'),a=ov._ctx.d.exercises,i=+el.dataset.i;if(i>0){const t=a[i];a[i]=a[i-1];a[i-1]=t;}ov._ctx.render();},
   'pr-down':function(el){const ov=el.closest('.overlay'),a=ov._ctx.d.exercises,i=+el.dataset.i;if(i<a.length-1){const t=a[i];a[i]=a[i+1];a[i+1]=t;}ov._ctx.render();},
   'pr-swap':function(el){
