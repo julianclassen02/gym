@@ -889,7 +889,10 @@ function presetStats(ctx,p){
     secs+=st*(sec?((+pe.lo||30)+(+pe.hi||+pe.lo||30))/2+(mob?10:25):(x.equip==='home'?120:150));
     w+=st*(mob?.3:sec?.8:x.equip==='home'?1:1.4);
   });
-  return {n:n,mins:Math.max(5,Math.round((secs/60+(str?5:0))/5)*5),est:Math.round(clamp(1.5+.2*w,1,10)*10)/10};
+  const lm=[];
+  PEOPLE.forEach(function(w){const L=(ctx.logs&&ctx.logs[w])||{};Object.keys(L).forEach(function(d){if(L[d].pid===p.id&&+L[d].min>0)lm.push(+L[d].min);});});
+  const mins=lm.length?Math.round(lm.reduce(function(a,b){return a+b;},0)/lm.length):Math.max(5,Math.round((secs/60+(str?5:0))/5)*5);
+  return {n:n,mins:mins,logged:lm.length>0,est:Math.round(clamp(1.5+.2*w,1,10)*10)/10};
 }
 // intensity: average of the 1-10 ratings given after finishing this workout, else an estimate
 function presetIntensity(ctx,p,st){
@@ -917,7 +920,7 @@ function gymMins(S,who){
   const L=(S.logs&&S.logs[who])||{},v=Object.keys(L).sort().map(function(k){return +L[k].min;}).filter(function(m){return m>0;}).slice(-12);
   if(!v.length)return 60;
   const a=v.reduce(function(t,m){return t+m;},0)/v.length;
-  return Math.max(20,Math.min(150,Math.round(a/5)*5));
+  return Math.max(15,Math.min(150,Math.round(a)));
 }
 function planPerson(S,ctx,who,days,av,mut,partner){
   const prof=ctx.profiles[who];
@@ -1006,7 +1009,7 @@ function planWeek(S,ctx,ws){
     if(j.kind==='gym'&&v.kind==='gym'&&m&&m.mins>=MIN_GYM){
       // one gym hour together, each with their own session
       day.together=true;
-      [j,v].forEach(function(r){r.together=true;r.mins=Math.round((gymMins(S,'julian')+gymMins(S,'viv'))/10)*5;r.win=m;r.hotel=!!m.hotel;});
+      [j,v].forEach(function(r){r.together=true;r.mins=Math.round((gymMins(S,'julian')+gymMins(S,'viv'))/2);r.win=m;r.hotel=!!m.hotel;});
       const f=startFor(m,70);j.from=v.from=f;j.to=v.to=f+60;
       j.why=['Together with Viv – both free '+hm(m.from)+'–'+hm(m.to)];v.why=['Together with Julian – both free '+hm(m.from)+'–'+hm(m.to)];
       if(j.type!==v.type)j.why.push('Same gym, own sessions ('+presetName(ctx,j.type)+' / '+presetName(ctx,v.type)+')');
@@ -1274,7 +1277,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v7.4';
+const APP_V='v7.5';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
