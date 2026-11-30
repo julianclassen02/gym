@@ -1212,7 +1212,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v53';
+const APP_V='v54';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1815,16 +1815,61 @@ function pStrength(who,c){
   }
   return h;
 }
-function pSteps(who){
-  return stepsCard(who)||'<div class="card empty"><h3>No steps yet</h3></div>';
+function stepBars(who){
+  const st=(S.steps&&S.steps[who])||{},ds=Object.keys(st).sort(),t=today(),mode=S.stRange||'week';
+  const val=function(d){return +st[d]>0?+st[d]:0;};
+  const MI=['J','F','M','A','M','J','J','A','S','O','N','D'];
+  let bars=[];
+  const monthly=function(y0,m0,n){
+    for(let i=0;i<n;i++){
+      const y=y0+Math.floor((m0+i)/12),m=(m0+i)%12,key=y+'-'+String(m+1).padStart(2,'0');
+      const vs=ds.filter(function(d){return d.slice(0,7)===key&&val(d)>0;}).map(val);
+      bars.push({v:vs.length?vs.reduce(function(a,x){return a+x;},0)/vs.length:0,n:vs.length,lab:MI[m],long:MLONG[m]+' '+y,from:key+'-01',to:key+'-28'});
+    }
+  };
+  const tp=parseISO(t);
+  if(mode==='week'){
+    for(let i=6;i>=0;i--){const d=addDays(t,-i);bars.push({v:val(d),n:val(d)?1:0,lab:['S','M','T','W','T','F','S'][parseISO(d).getUTCDay()],long:fmtDate(d),from:d,to:d});}
+  }else if(mode==='month'){
+    for(let i=29;i>=0;i--){const d=addDays(t,-i);bars.push({v:val(d),n:val(d)?1:0,lab:(i%7===0||i===29)?String(+d.slice(8)):'',long:fmtDate(d),from:d,to:d});}
+  }else if(mode==='year'){
+    monthly(tp.getUTCFullYear()-1,tp.getUTCMonth()+1,12);
+  }else{
+    const first=ds[0]||t,span=Math.round((parseISO(t)-parseISO(first))/864e5);
+    if(span<=45){for(let i=Math.max(span,6);i>=0;i--){const d=addDays(t,-i);bars.push({v:val(d),n:val(d)?1:0,lab:(i%7===0)?String(+d.slice(8)):'',long:fmtDate(d),from:d,to:d});}}
+    else{const f=parseISO(first),n=(tp.getUTCFullYear()-f.getUTCFullYear())*12+tp.getUTCMonth()-f.getUTCMonth()+1;monthly(f.getUTCFullYear(),f.getUTCMonth(),n);}
+  }
+  return bars;
 }
-function stepsCard(who){
-  const st=(S.steps&&S.steps[who])||{},ds=Object.keys(st).sort();
-  if(!ds.length)return '';
-  const last=ds[ds.length-1],ser=ds.map(function(d){return {iso:d,v:+st[d]||0};});
-  const wk=ser.filter(function(p){return p.iso>addDays(last,-7);}),avg=wk.length?Math.round(wk.reduce(function(a,p){return a+p.v;},0)/wk.length):0;
-  return '<div class="card stack">'+rangeBar()+lineChart(inRange(ser),{label:'Daily steps',fmt:function(v){return Math.round(v).toLocaleString('en-GB');}})
-    +'<div class="kpis"><div class="kpi"><b>'+(+st[last]).toLocaleString('en-GB')+'</b><span>'+(last===today()?'today':fmtShort(last))+'</span></div><div class="kpi"><b>'+avg.toLocaleString('en-GB')+'</b><span>7-day average</span></div></div></div>';
+function barChart(bars,sel){
+  const W=320,H=170,L=4,R=50,T=10,B=24,n=bars.length,pw=W-L-R,ph=H-T-B,slot=pw/n,bw=Math.max(2,slot*(n>14?.62:.55));
+  const mx=Math.max.apply(null,bars.map(function(x){return x.v;}).concat([1])),mag=Math.pow(10,Math.floor(Math.log10(mx))),step=mag/2,top=Math.ceil(mx/step)*step;
+  let s='<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Steps">';
+  [0,.5,1].forEach(function(f){const y=T+ph-ph*f;s+='<line x1="'+L+'" x2="'+(W-R+4)+'" y1="'+y+'" y2="'+y+'" stroke="var(--line)" stroke-width="1"/><text x="'+(W-R+8)+'" y="'+(y+4)+'" font-size="11" fill="var(--muted)">'+Math.round(top*f).toLocaleString('en-GB')+'</text>';});
+  bars.forEach(function(b,i){
+    const x=L+slot*i+(slot-bw)/2,h=b.v?Math.max(2,ph*b.v/top):0,dim=sel!=null&&sel!==i;
+    s+='<g data-act="stbar" data-i="'+i+'" style="cursor:pointer"><rect x="'+(L+slot*i)+'" y="'+T+'" width="'+slot+'" height="'+(ph+B)+'" fill="transparent"/>'
+      +(h?'<rect x="'+x+'" y="'+(T+ph-h)+'" width="'+bw+'" height="'+h+'" rx="'+Math.min(4,bw/2)+'" fill="var(--accent)" opacity="'+(dim?.35:1)+'"/>':'')
+      +(b.lab?'<text x="'+(L+slot*i+slot/2)+'" y="'+(H-6)+'" font-size="11" text-anchor="middle" fill="var(--muted)">'+b.lab+'</text>':'')+'</g>';
+  });
+  return s+'</svg>';
+}
+function pSteps(who){
+  const st=(S.steps&&S.steps[who])||{};
+  if(!Object.keys(st).length)return '<div class="card empty"><h3>No steps yet</h3></div>';
+  const mode=S.stRange||'week',bars=stepBars(who),sel=(S.stSel!=null&&bars[S.stSel])?S.stSel:null;
+  const used=bars.filter(function(b){return b.n>0;});
+  const avg=used.length?Math.round(used.reduce(function(a,b){return a+b.v;},0)/used.length):0;
+  const pick=sel!=null?bars[sel]:null;
+  const f=bars[0].from,l=bars[bars.length-1].from;
+  const yr=function(d){return fmtShort(d)+' '+d.slice(0,4);};
+  const mon=(mode==='year'||(mode==='max'&&bars.length>46));
+  const range=mon?MLONG[+f.slice(5,7)-1].slice(0,3)+' '+f.slice(0,4)+' – '+MLONG[+l.slice(5,7)-1].slice(0,3)+' '+l.slice(0,4):(f===l?yr(f):fmtShort(f)+' – '+yr(l));
+  let h=seg('stRange',[['week','Week'],['month','Month'],['year','Year'],['max','Max']],mode,'','strange');
+  h+='<div class="card stack"><div><div class="label" style="margin:0">'+(pick?(pick.n?(pick.from===pick.to?'Steps':'Daily average'):'No data'):'Daily average')+'</div>'
+    +'<div style="font-family:var(--font-display);font-size:34px;font-weight:700;line-height:1.15">'+(pick?Math.round(pick.v):avg).toLocaleString('en-GB')+' <span style="font-size:15px;font-weight:500;color:var(--muted)">steps</span></div>'
+    +'<div class="small muted">'+(pick?esc(pick.long):range)+'</div></div>'+barChart(bars,sel)+'</div>';
+  return h;
 }
 function pWeight(who,c){
   const tr=weightTrend(who);
@@ -2466,6 +2511,8 @@ const ACT={
     });
   },
   segset:function(el){const ov=el.closest('.overlay');if(ov){setPath(ov._ctx.d,el.dataset.path,el.dataset.val);ov._ctx.render();}},
+  strange:function(el){S.stRange=el.dataset.val;S.stSel=null;render(true);},
+  stbar:function(el){const i=+el.dataset.i;S.stSel=S.stSel===i?null:i;render(true);},
   calmode:function(el){S.cal={mode:el.dataset.val,off:0};render(true);},
   calday:function(el){const c=S.cal||(S.cal={mode:'month',off:0});c.sel=c.sel===el.dataset.d?null:el.dataset.d;render(true);},
   calnav:function(el){const c=S.cal||(S.cal={mode:'month',off:0}),d=+el.dataset.d;c.off=d===0?0:Math.max(calMin(c.mode),c.off+d);c.sel=null;render(true);},
