@@ -1212,7 +1212,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v54';
+const APP_V='v55';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1863,7 +1863,7 @@ function pSteps(who){
   const pick=sel!=null?bars[sel]:null;
   const f=bars[0].from,l=bars[bars.length-1].from;
   const yr=function(d){return fmtShort(d)+' '+d.slice(0,4);};
-  const mon=(mode==='year'||(mode==='max'&&bars.length>46));
+  const mon=bars[0].from!==bars[0].to;
   const range=mon?MLONG[+f.slice(5,7)-1].slice(0,3)+' '+f.slice(0,4)+' – '+MLONG[+l.slice(5,7)-1].slice(0,3)+' '+l.slice(0,4):(f===l?yr(f):fmtShort(f)+' – '+yr(l));
   let h=seg('stRange',[['week','Week'],['month','Month'],['year','Year'],['max','Max']],mode,'','strange');
   h+='<div class="card stack"><div><div class="label" style="margin:0">'+(pick?(pick.n?(pick.from===pick.to?'Steps':'Daily average'):'No data'):'Daily average')+'</div>'
