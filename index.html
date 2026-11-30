@@ -1094,7 +1094,7 @@ const S={
   shifts:{},settings:mergeShared(null),shiftPending:{},
   profiles:{julian:mergeProfile('julian'),viv:mergeProfile('viv')},
   plans:{julian:null,viv:null},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
-  logs:{julian:{},viv:{}},weigh:{julian:{},viv:{}},link:{},
+  logs:{julian:{},viv:{}},weigh:{julian:{},viv:{}},steps:{julian:{},viv:{}},link:{},
   me:null,tab:'week',filter:'both',who:'julian',weekOff:0,logDate:null,ptab:'sets',pWeekOff:0,pEx:null,
   draft:{ex:null,w:'',r:''},
   setupDone:false
@@ -1106,7 +1106,7 @@ function CX(){
   return c;
 }
 function persistLocal(){
-  lsSet('gym-data',JSON.stringify({profiles:S.profiles,sched:S.sched,presets:S.presets,ideas:S.ideas,custom:S.custom,logs:S.logs,weigh:S.weigh,link:S.link,
+  lsSet('gym-data',JSON.stringify({profiles:S.profiles,sched:S.sched,presets:S.presets,ideas:S.ideas,custom:S.custom,logs:S.logs,weigh:S.weigh,steps:S.steps,link:S.link,
     shifts:S.shifts,settings:S.settings,shiftPending:S.shiftPending}));
 }
 function loadLocal(){
@@ -1114,7 +1114,7 @@ function loadLocal(){
   if(raw){try{const d=JSON.parse(raw);
     PEOPLE.forEach(function(w){if(d.profiles&&d.profiles[w])S.profiles[w]=mergeProfile(w,d.profiles[w]);});
     S.sched=d.sched||{};S.presets=d.presets||{};S.ideas=d.ideas||{};S.custom=d.custom||{};
-    S.logs=Object.assign({julian:{},viv:{}},d.logs||{});S.weigh=Object.assign({julian:{},viv:{}},d.weigh||{});
+    S.logs=Object.assign({julian:{},viv:{}},d.logs||{});S.weigh=Object.assign({julian:{},viv:{}},d.weigh||{});S.steps=Object.assign({julian:{},viv:{}},d.steps||{});
     S.link=d.link||{};S.shifts=d.shifts||{};S.settings=mergeShared(d.settings);S.shiftPending=d.shiftPending||{};
   }catch(e){}}
   S.me=lsGet('gym-me')||null;
@@ -1212,7 +1212,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v50';
+const APP_V='v51';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1246,6 +1246,7 @@ function syItems(){
   PEOPLE.forEach(function(w){
     if(S.profiles[w].cal)o['p:'+w]=S.profiles[w];
     if(Object.keys(S.weigh[w]||{}).length)o['w:'+w]=S.weigh[w];
+    if(Object.keys(S.steps[w]||{}).length)o['s:'+w]=S.steps[w];   // written by the Health Shortcut, read-only here
     Object.keys(S.logs[w]).forEach(function(d){o['l:'+w+':'+d]=S.logs[w][d];});
   });
   if(Object.keys(S.sched).length)o.sched=S.sched;
@@ -1266,6 +1267,7 @@ function syApply(k,v){
     if(PEOPLE.indexOf(p[1])<0)return;
     if(p[0]==='p')S.profiles[p[1]]=mergeProfile(p[1],v);
     else if(p[0]==='w')S.weigh[p[1]]=v||{};
+    else if(p[0]==='s')S.steps[p[1]]=v||{};
     else if(p[0]==='l')S.logs[p[1]][p[2]]=v;
   }
 }
@@ -1274,6 +1276,7 @@ function syRemove(k){
   if(PEOPLE.indexOf(p[1])<0)return;
   if(p[0]==='l')delete S.logs[p[1]][p[2]];
   else if(p[0]==='w')S.weigh[p[1]]={};
+  else if(p[0]==='s')S.steps[p[1]]={};
 }
 // Supabase accepts the key in two shapes depending on its type; try the likely one, fall back to the other once, and remember what worked.
 function syReq(path,opt){
@@ -1810,11 +1813,20 @@ function pStrength(who,c){
   }
   return h;
 }
+function stepsCard(who){
+  const st=(S.steps&&S.steps[who])||{},ds=Object.keys(st).sort();
+  if(!ds.length)return '';
+  const last=ds[ds.length-1],ser=ds.map(function(d){return {iso:d,v:+st[d]||0};});
+  const wk=ser.filter(function(p){return p.iso>addDays(last,-7);}),avg=wk.length?Math.round(wk.reduce(function(a,p){return a+p.v;},0)/wk.length):0;
+  return '<div class="card stack"><div class="label">Steps</div>'+rangeBar()+lineChart(inRange(ser),{label:'Daily steps',fmt:function(v){return Math.round(v).toLocaleString('en-GB');}})
+    +'<div class="kpis"><div class="kpi"><b>'+(+st[last]).toLocaleString('en-GB')+'</b><span>'+(last===today()?'today':fmtShort(last))+'</span></div><div class="kpi"><b>'+avg.toLocaleString('en-GB')+'</b><span>7-day average</span></div></div></div>';
+}
 function pWeight(who,c){
   const tr=weightTrend(who);
   // the box starts at this person's last weight, so + and − move from there
   if(S.wtFor!==who||S.wt==null||S.wt===''){S.wt=tr?tr.last:(S.profiles[who].bw||'');S.wtFor=who;}
   let h='<div class="card stack"><div class="label">Weekly weigh-in</div><div class="two">'+stp('Today (kg)','wt',S.wt,.1)+'<div style="display:flex;align-items:flex-end"><button class="btn block" data-act="save-weight" style="height:48px">Save</button></div></div></div>';
+  h+=stepsCard(who);
   if(!tr)return h+'<div class="note">Weigh in once a week, first thing in the morning is steadiest. The trend (not a single day) is what the Kitchen Table will use for portion sizes later.</div>';
   const ser=tr.series;
   h+='<div class="card stack">'+rangeBar()+lineChart(inRange(ser).map(function(p){return {iso:p.iso,v:p.v};}),{trend:inRange(ser).map(function(p){return {iso:p.iso,v:p.t};}),label:'Body weight',fmt:function(v){return v.toFixed(1);}})+'<div class="kpis"><div class="kpi"><b>'+tr.last+'</b><span>last (kg)</span></div><div class="kpi"><b>'+tr.trend+'</b><span>trend (kg)</span></div><div class="kpi"><b>'+(tr.perWeek==null?'–':(tr.perWeek>0?'+':'')+tr.perWeek)+'</b><span>kg / week</span></div></div></div>';

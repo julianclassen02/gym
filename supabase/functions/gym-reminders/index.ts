@@ -1,5 +1,5 @@
 // Gym: phone reminders. Runs every 5 minutes (pg_cron) and sends, at most once a day each:
-//  - "Start logging" 15 minutes before a planned gym session or run
+//  - "Start logging" 5 minutes before a planned gym session or run
 //  - a daily weigh-in nudge at the time the app works out from the shifts (link.next7[].wake: 45 min before Viv's early start,
 //    an hour before Julian's start if earlier than 09:00, otherwise 09:00; none the morning after a night away),
 //    and only until a weight has been logged that day
@@ -25,7 +25,7 @@ async function rest(path, opt) {
 
 // ===== CORE START =====
 const PEOPLE = ["julian", "viv"];
-const LEAD = 15;          // minutes before the session
+const LEAD = 5;           // minutes before the session
 const WORKOUT_WINDOW = 25; // keep trying for this long after the reminder time (a missed cron run)
 const WEIGH_AT = 9 * 60;   // used when the app has not saved a time for the day
 const WEIGH_WINDOW = 120;  // keep trying for two hours
