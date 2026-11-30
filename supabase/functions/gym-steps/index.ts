@@ -1,6 +1,6 @@
 // Gym: daily step count from an iPhone Shortcut.
 //   GET/POST .../gym-steps?household=CODE&who=julian&steps=8421[&date=YYYY-MM-DD]
-// Stores {date: steps} in gym_docs under "s:<who>" (kept for ~180 days); the app reads it through its normal sync.
+// Stores {date: steps} in gym_docs under "s:<who>" (kept for ~800 days); the app reads it through its normal sync.
 const SB = Deno.env.get("SUPABASE_URL");
 const KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 const H = { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json" };
@@ -32,7 +32,7 @@ Deno.serve(async (req) => {
     const cur = await (await fetch(SB + "/rest/v1/gym_docs?select=data&household=eq." + h + "&k=eq." + encodeURIComponent(k), { headers: H })).json();
     const data: Record<string, number> = (cur[0] && cur[0].data) || {};
     data[day] = steps;
-    const keep = Object.keys(data).sort().slice(-180), out: Record<string, number> = {};
+    const keep = Object.keys(data).sort().slice(-800), out: Record<string, number> = {};
     keep.forEach((d) => { out[d] = data[d]; });
     const w = await fetch(SB + "/rest/v1/gym_docs?on_conflict=household,k", {
       method: "POST", headers: { ...H, Prefer: "resolution=merge-duplicates,return=minimal" },
