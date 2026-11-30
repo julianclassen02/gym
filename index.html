@@ -1163,7 +1163,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v39';
+const APP_V='v40';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1540,12 +1540,11 @@ function woSelect(c,cur,act,own,run,rest){
 function exBlock(c,who,ex,e,dl,ox,open,rows,del){
   const id=ex.id,sec=ex.unit==='sec',df=logDefaults(c,who,ex,e),n=setsDone(dl,id);
   const lab=(df.w>0?df.w+' kg · ':'')+df.r+(sec?' s':' reps');
-  let h='<details class="dd" data-ex="'+id+'"'+(open?' open':'')+'><summary><span>'+esc(ex.name)+'<br><small class="muted" style="font-weight:400;font-size:13px">'+esc(lab)+'</small></span><span class="small muted">'+Math.min(n,rows)+'/'+rows+'</span></summary><div class="ddb" style="padding:0;gap:0">';
+  let h='<details class="dd" data-ex="'+id+'"'+(open?' open':'')+'><summary><span>'+esc(ex.name)+'<br><small class="muted" style="font-weight:400;font-size:13px">'+esc(lab)+'</small></span>'+(del?'<button class="icon-btn" data-act="ex-del" data-ex="'+id+'" aria-label="Remove exercise">×</button>':'<span class="small muted">'+Math.min(n,rows)+'/'+rows+'</span>')+'</summary><div class="ddb" style="padding:0;gap:0">';
   for(let k=1;k<=rows;k++){
     const on=k<=n;
     h+='<div class="chk"><button class="box'+(on?' on':'')+'" data-act="'+(on?'untick':'tick')+'" data-ex="'+id+'" data-k="'+k+'" aria-label="Set '+k+'"><i>'+(on?'✓':'')+'</i></button><span class="chk-main" style="padding:10px 0"><b>Set '+k+'</b></span><span class="small muted" style="padding-right:6px">'+esc(lab)+'</span></div>';
   }
-  if(del)h+='<div style="padding:10px 0 4px"><button class="btn sm danger" data-act="ex-del" data-ex="'+id+'">Remove exercise</button></div>';
   return h+'</div></details>';
 }
 function vLog(){
