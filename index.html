@@ -312,7 +312,7 @@ details.dd summary .icon-btn{margin-left:4px;flex:none}
 @keyframes pop{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
 
 .item>button.nm{background:none;border:0;padding:0;text-align:left;font:inherit;color:inherit;align-self:stretch;display:flex;flex-direction:column;justify-content:center}
-.item .lnk{flex:none;width:44px;height:44px;margin:-6px -6px -6px 0;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--accent)}
+.item .lnk{flex:none;padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:var(--paper);color:var(--accent);font-size:13px;font-weight:600;text-decoration:none}
 .kpi b.est{color:var(--muted);font-weight:500}
 
 </style>
@@ -1200,7 +1200,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v47';
+const APP_V='v48';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1811,13 +1811,22 @@ function pWeight(who,c){
 }
 
 // ---- workouts: the presets the Week and Log tabs use ----
+function linkName(u){
+  let h='';try{h=new URL(u).hostname.replace(/^(www|m|vm|vt)\./,'');}catch(e){return 'Link';}
+  if(/instagram\.com$/.test(h))return 'Instagram';
+  if(/tiktok\.com$/.test(h))return 'TikTok';
+  if(/youtube\.com$|youtu\.be$/.test(h))return 'YouTube';
+  if(/facebook\.com$|fb\.watch$/.test(h))return 'Facebook';
+  if(/(^|\.)x\.com$|twitter\.com$/.test(h))return 'X';
+  return 'Link';
+}
 function woItems(){
   const c=CX(),q=String(S.woq||'').toLowerCase().trim(),exm=exMap(c);
   const list=presetList(c).filter(function(p){return !q||p.name.toLowerCase().indexOf(q)>=0||p.exercises.some(function(e){return exm[e.ex]&&exm[e.ex].name.toLowerCase().indexOf(q)>=0;});});
   if(!list.length)return '<p class="muted" style="text-align:center">No workouts found</p>';
   return list.map(function(p){
     const st=presetStats(c,p),it=presetIntensity(c,p,st);
-    return '<div class="item"><button class="nm" data-act="edit-preset" data-id="'+p.id+'"><b>'+esc(p.name)+'</b><small>'+st.n+' exercise'+(st.n===1?'':'s')+' · '+st.mins+' min · '+(it.est?'~':'')+it.v.toFixed(1)+'/10</small></button>'+(p.url?'<a class="lnk" href="'+esc(p.url)+'" target="_blank" rel="noopener" aria-label="Open link"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></a>':'')+'</div>';
+    return '<div class="item"><button class="nm" data-act="edit-preset" data-id="'+p.id+'"><b>'+esc(p.name)+'</b><small>'+st.n+' exercise'+(st.n===1?'':'s')+' · '+st.mins+' min · '+(it.est?'~':'')+it.v.toFixed(1)+'/10</small></button>'+(p.url?'<a class="lnk" href="'+esc(p.url)+'" target="_blank" rel="noopener" aria-label="Open link">'+linkName(p.url)+'</a>':'')+'</div>';
   }).join('');
 }
 function vWorkouts(){
@@ -2381,14 +2390,17 @@ const ACT={
   'new-manual':function(el){closeSheet(el);openPreset(null);},
   'new-shot':function(el){
     closeSheet(el);
-    openSheet({title:'From screenshot',cls:'pop',ovCls:'ovc',ctx:{d:{url:''}},
-      body:function(c){return '<div class="field"><label for="ns-u">Link (optional)</label><input id="ns-u" class="inp" data-bind="url" value="'+esc(c.d.url)+'" placeholder="Paste the video link" inputmode="url" autocapitalize="off" autocorrect="off"></div><button class="btn" data-act="shot-pick">Choose screenshot</button>';}});
+    openSheet({title:'From screenshot',cls:'pop',ovCls:'ovc',ctx:{d:{url:''},files:[]},
+      body:function(c){return '<div class="stack"><button class="btn'+(c.files.length?' soft':'')+'" data-act="shot-pick">'+(c.files.length?c.files.length+' screenshot'+(c.files.length>1?'s':'')+' chosen · change':'Choose screenshot')+'</button><div class="field"><label for="ns-u">Link (optional)</label><input id="ns-u" class="inp" data-bind="url" value="'+esc(c.d.url)+'" placeholder="Paste the video link" inputmode="url" autocapitalize="off" autocorrect="off"></div>'+(c.files.length?'<button class="btn" data-act="shot-go">Create workout</button>':'')+'</div>';}});
   },
   'shot-pick':function(el){
-    const c=el.closest('.overlay')._ctx,u=fixUrl(c.d.url);
+    const ov=el.closest('.overlay'),c=ov._ctx;
     const i=document.createElement('input');i.type='file';i.accept='image/*';i.multiple=true;
-    i.onchange=function(){const f=Array.prototype.slice.call(i.files||[]);if(f.length)importShots(f,u);};
+    i.onchange=function(){const f=Array.prototype.slice.call(i.files||[]);if(f.length){c.files=f;c.render();}};
     i.click();
+  },
+  'shot-go':function(el){
+    const c=el.closest('.overlay')._ctx;importShots(c.files,fixUrl(c.d.url));
   },
   'pr-up':function(el){const ov=el.closest('.overlay'),a=ov._ctx.d.exercises,i=+el.dataset.i;if(i>0){const t=a[i];a[i]=a[i-1];a[i-1]=t;}ov._ctx.render();},
   'pr-down':function(el){const ov=el.closest('.overlay'),a=ov._ctx.d.exercises,i=+el.dataset.i;if(i<a.length-1){const t=a[i];a[i]=a[i+1];a[i+1]=t;}ov._ctx.render();},
