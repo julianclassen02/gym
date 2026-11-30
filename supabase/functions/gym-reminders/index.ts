@@ -1,7 +1,8 @@
 // Gym: phone reminders. Runs every 5 minutes (pg_cron) and sends, at most once a day each:
 //  - "Start logging" 15 minutes before a planned gym session or run
-//  - a daily weigh-in nudge: queued when the phone's alarm is stopped (an iPhone Shortcut calls ?weigh=1&who=...&delay=20)
-//    and sent that many minutes later, or at 09:00 as a fallback, and only until a weight has been logged that day
+//  - a daily weigh-in nudge at the time the app works out from the shifts (link.next7[].wake: 45 min before Viv's early start,
+//    an hour before Julian's start if earlier than 09:00, otherwise 09:00; none the morning after a night away),
+//    and only until a weight has been logged that day
 // It reads the plan the app saves in gym_docs ("link"), so it follows whatever the app shows.
 import webpush from "npm:web-push@3.6.7";
 
@@ -26,8 +27,8 @@ async function rest(path, opt) {
 const PEOPLE = ["julian", "viv"];
 const LEAD = 15;          // minutes before the session
 const WORKOUT_WINDOW = 25; // keep trying for this long after the reminder time (a missed cron run)
-const WEIGH_AT = 9 * 60;   // fallback if the alarm Shortcut did not fire
-const WEIGH_WINDOW = 120;  // until 11:00
+const WEIGH_AT = 9 * 60;   // used when the app has not saved a time for the day
+const WEIGH_WINDOW = 120;  // keep trying for two hours
 function londonNow(d) {
   const p = {};
   new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
@@ -65,7 +66,10 @@ function decide(rows, now) {
     // 2. weekly weigh-in
     const w = by["w:" + who] || {};
     const due = !(w[now.iso] > 0);
-    if (due && now.min >= WEIGH_AT && now.min < WEIGH_AT + WEIGH_WINDOW) {
+    // the app works out each morning's time from the shifts (wake); -1 = none, e.g. the morning after a night away
+    const today = link && (link.next7 || []).find((d) => d.date === now.iso);
+    const at = today && typeof today.wake === "number" ? today.wake : WEIGH_AT;
+    if (due && at >= 0 && now.min >= at && now.min < at + WEIGH_WINDOW) {
       out.push({ who: who, kind: "weigh", title: "Weigh-in", body: "Time for your weekly weigh-in.", url: "./#weigh", tag: "gym-weigh" });
     }
   });
