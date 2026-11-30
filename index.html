@@ -290,17 +290,19 @@ details.dd details.sub>summary{font-family:inherit;font-weight:400;font-size:16p
 .exname{display:flex;align-items:center;gap:6px;flex:1;min-width:0;text-align:left;background:none;border:0;padding:6px 0;font-family:var(--font-display);font-weight:600;font-size:17px;overflow-wrap:anywhere}
 .exname i{font-style:normal;color:var(--muted);flex:none}
 
-.wr{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:none}
 .wbox{display:inline-flex;align-items:center;gap:4px}
-.wbox i{font-style:normal;color:var(--muted);font-size:14px;font-weight:500}
-.wi{width:66px;min-height:40px;padding:0 8px;text-align:right;border:1px solid var(--line);border-radius:10px;background:var(--paper);font-weight:600;font-size:16px;color:var(--ink)}
-.wi::placeholder{color:var(--muted);opacity:.85;font-weight:500}
-.wi.sm{width:58px;min-height:36px;font-size:15px}
-.wmode{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px;color:var(--muted)}
-.wmode .seg{width:170px}
-.wmode .seg button{padding:8px 4px;font-size:13px}
-.wtx{display:flex;align-items:center;gap:4px}
-details.dd summary .icon-btn{margin-left:8px;flex:none}
+.wbox i{font-style:normal;color:var(--muted);font-size:15px;font-weight:400}
+.wi{width:62px;min-height:38px;padding:0 8px;text-align:right;border:1px solid var(--line);border-radius:10px;background:var(--paper);font-family:inherit;font-weight:400;font-size:15px;color:var(--ink)}
+.wi::placeholder{color:var(--muted);opacity:1}
+details.dd summary{flex-wrap:wrap}
+details.dd summary small{font-family:inherit;font-weight:400;font-size:15px}
+.wrow{flex:0 0 100%;display:flex;align-items:center;gap:10px;padding:0 0 12px;font-family:inherit;font-weight:400}
+.wrow .seg{flex:none;width:136px}
+.wrow .seg button{padding:7px 2px;font-size:13px}
+.wrow>small{margin-left:auto}
+.wtx{display:flex;align-items:center;gap:6px;padding-right:6px;font-size:15px;font-weight:400;color:var(--muted);white-space:nowrap}
+.wtx .wi{color:var(--ink)}
+details.dd summary .icon-btn{margin-left:4px;flex:none}
 
 </style>
 </head>
@@ -1187,7 +1189,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v42';
+const APP_V='v43';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1574,20 +1576,19 @@ function woSelect(c,cur,act,own,run,rest){
 }
 function exBlock(c,who,ex,e,dl,ox,open,rows,del){
   const id=ex.id,sec=ex.unit==='sec',df=logDefaults(c,who,ex,e),n=setsDone(dl,id);
-  const wt=dl.wt&&+dl.wt[id]>0?+dl.wt[id]:0,hasW=df.w>0||wt>0,eff=wt||df.w,ind=!!(dl.ind&&dl.ind[id]);
-  const rep=df.r+(sec?' s':'');
-  const wbox=hasW?'<span class="wbox"><input class="wi" inputmode="decimal" data-wt="'+id+'" placeholder="'+fmtKg(df.w)+'" value="'+(wt?fmtKg(wt):'')+'" aria-label="Weight in kg"><i>kg</i></span>':'';
-  const right=del?wbox+'<button class="icon-btn" data-act="ex-del" data-ex="'+id+'" aria-label="Remove exercise">×</button>'
-    :'<span class="wr">'+wbox+'<small class="muted">'+(e.sets||rows)+' × '+rep+'</small></span>';
-  let h='<details class="dd" data-ex="'+id+'"'+(open?' open':'')+'><summary><span>'+esc(ex.name)+'</span>'+right+'</summary><div class="ddb" style="padding:0;gap:0">';
-  if(hasW)h+='<div class="wmode"><span>Weight</span><div class="seg" role="group"><button data-act="wmode" data-ex="'+id+'" data-val="same" aria-pressed="'+!ind+'">Same</button><button data-act="wmode" data-ex="'+id+'" data-val="set" aria-pressed="'+ind+'">Per set</button></div></div>';
+  const wt=dl.wt&&+dl.wt[id]>0?+dl.wt[id]:0,hasW=df.w>0||wt>0,edit=hasW&&ex.equip!=='home',eff=wt||df.w,ind=edit&&!!(dl.ind&&dl.ind[id]);
+  const rep=df.r+(sec?' s':''),sr=(e.sets||rows)+' × '+rep;
+  const x=del?'<button class="icon-btn" data-act="ex-del" data-ex="'+id+'" aria-label="Remove exercise">×</button>':'';
+  let h='<details class="dd" data-ex="'+id+'"'+(open?' open':'')+'><summary><span>'+esc(ex.name)+'</span>'+(edit?'':'<small class="muted">'+(hasW?fmtKg(eff)+' kg · ':'')+sr+'</small>')+x;
+  if(edit)h+='<div class="wrow"><div class="seg" role="group"><button data-act="wmode" data-ex="'+id+'" data-val="same" aria-pressed="'+!ind+'">Same</button><button data-act="wmode" data-ex="'+id+'" data-val="set" aria-pressed="'+ind+'">Per set</button></div><span class="wbox"><input class="wi" inputmode="decimal" data-wt="'+id+'" placeholder="'+fmtKg(df.w)+'" value="'+(wt?fmtKg(wt):'')+'" aria-label="Weight in kg"><i>kg</i></span><small class="muted">'+sr+'</small></div>';
+  h+='</summary><div class="ddb" style="padding:0;gap:0">';
   for(let k=1;k<=rows;k++){
-    const on=k<=n,sw=dl.sw&&dl.sw[id]&&+dl.sw[id][k]>0?+dl.sw[id][k]:0;
+    const on=k<=n,sw=dl.sw&&dl.sw[id]&&+dl.sw[id][k]>0?+dl.sw[id][k]:0,u=sec?'':' reps';
     let tx;
-    if(!hasW)tx=rep+(sec?'':' reps');
-    else if(ind)tx='<span class="wbox"><input class="wi sm" inputmode="decimal" data-sw="'+id+'" data-k="'+k+'" placeholder="'+fmtKg(eff)+'" value="'+(sw?fmtKg(sw):'')+'" aria-label="Weight for set '+k+'"><i>kg</i></span> · '+rep+(sec?'':' reps');
-    else tx='<span data-rw="'+id+'">'+fmtKg(eff)+'</span> kg · '+rep+(sec?'':' reps');
-    h+='<div class="chk"><button class="box'+(on?' on':'')+'" data-act="'+(on?'untick':'tick')+'" data-ex="'+id+'" data-k="'+k+'" aria-label="Set '+k+'"><i>'+(on?'✓':'')+'</i></button><span class="chk-main" style="padding:10px 0"><b>Set '+k+'</b></span><span class="small muted wtx" style="padding-right:6px">'+tx+'</span></div>';
+    if(!hasW)tx=rep+u;
+    else if(ind)tx='<span class="wbox"><input class="wi sm" inputmode="decimal" data-sw="'+id+'" data-k="'+k+'" placeholder="'+fmtKg(eff)+'" value="'+(sw?fmtKg(sw):'')+'" aria-label="Weight for set '+k+'"><i>kg</i></span><span>· '+rep+u+'</span>';
+    else tx='<span><span data-rw="'+id+'">'+fmtKg(eff)+'</span> kg · '+rep+u+'</span>';
+    h+='<div class="chk"><button class="box'+(on?' on':'')+'" data-act="'+(on?'untick':'tick')+'" data-ex="'+id+'" data-k="'+k+'" aria-label="Set '+k+'"><i>'+(on?'✓':'')+'</i></button><span class="chk-main" style="padding:10px 0"><b>Set '+k+'</b></span><span class="wtx">'+tx+'</span></div>';
   }
   return h+'</div></details>';
 }
