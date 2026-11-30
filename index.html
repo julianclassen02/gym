@@ -8,33 +8,35 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="format-detection" content="telephone=no">
 <meta name="apple-mobile-web-app-title" content="Gym">
-<meta name="theme-color" content="#c2410c">
+<meta name="theme-color" content="#eef2f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#06080c" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Gym</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  --paper:#f5f4f2; --card:#ffffff; --ink:#1c1917; --muted:#6b6560; --line:#e4e0db;
-  --accent:#c2410c; --accent-ink:#ffffff; --accent-soft:#fdeadd;
-  --j:#2f61d4; --j-soft:#e5ecfb; --v:#a8376e; --v-soft:#f9e6ef;
-  --good:#1d7a58; --good-soft:#e1f1ea;
-  --warn:#9a5204; --warn-soft:#fdf0dc; --bad:#b3261e;
-  --shadow:0 1px 2px rgba(30,20,10,.06),0 8px 24px rgba(30,20,10,.06);
-  --font-display:'Bricolage Grotesque',ui-rounded,system-ui,sans-serif;
-  --font-body:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --paper:#eef2f7; --card:#ffffff; --ink:#0a1018; --muted:#5b6878; --line:#dce4ee;
+  --accent:#3f7a00; --accent-ink:#ffffff; --accent-soft:#e6f4cf;
+  --j:#2456e6; --j-soft:#e2eaff; --j-ink:#ffffff; --v:#b4208a; --v-soft:#fbe3f2; --v-ink:#ffffff;
+  --good:#0b8a6f; --good-soft:#d8f2ec; --good-ink:#ffffff;
+  --warn:#9a5700; --warn-soft:#fdf0d3; --bad:#d0312d;
+  --glow:rgba(63,122,0,.07);
+  --shadow:0 1px 2px rgba(10,16,24,.05),0 10px 30px rgba(10,16,24,.07);
+  --font-display:'Space Grotesk','Bricolage Grotesque',ui-rounded,system-ui,sans-serif;
+  --font-body:'Inter','DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){
   :root{
-    --paper:#141211; --card:#1e1b19; --ink:#f1ece8; --muted:#a39b94; --line:#332e2a;
-    --accent:#ff9a62; --accent-ink:#3a1400; --accent-soft:#3a2012;
-    --j:#86a9ff; --j-soft:#1b2842; --v:#ee93c0; --v-soft:#3a1d2d;
-    --good:#4fc79a; --good-soft:#16342a;
-    --warn:#f0b35a; --warn-soft:#3a2a10; --bad:#ff8f86;
-    --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35);
+    --paper:#06080c; --card:#0f141b; --ink:#edf2f8; --muted:#8693a5; --line:#1b2430;
+    --accent:#c6f432; --accent-ink:#0a1300; --accent-soft:#1a2308;
+    --j:#6f9cff; --j-soft:#122042; --j-ink:#050d22; --v:#ff6fd1; --v-soft:#361230; --v-ink:#2a0620;
+    --good:#38e0b4; --good-soft:#0d2a26; --good-ink:#02150f;
+    --warn:#ffc35c; --warn-soft:#30240b; --bad:#ff6b66;
+    --glow:rgba(198,244,50,.075);
+    --shadow:0 0 0 1px rgba(255,255,255,.015),0 12px 32px rgba(0,0,0,.5);
     color-scheme:dark;
   }
 }
@@ -88,13 +90,13 @@ p{margin:0}
 .seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px}
 .seg button{flex:1;border:0;background:none;border-radius:9px;padding:11px 4px;font-size:14px;font-weight:500;color:var(--muted)}
 .seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
-.seg.j button[aria-pressed="true"]{background:var(--j);color:#fff}
+.seg.j button[aria-pressed="true"]{background:var(--j);color:var(--j-ink)}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none;border:1px solid var(--line);background:var(--card);border-radius:99px;padding:9px 14px;font-size:14px;font-weight:500;color:var(--muted)}
 .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.chip.j[aria-pressed="true"]{background:var(--j);border-color:var(--j);color:#fff}
-.chip.v[aria-pressed="true"]{background:var(--v);border-color:var(--v);color:#fff}
+.chip.j[aria-pressed="true"]{background:var(--j);border-color:var(--j);color:var(--j-ink)}
+.chip.v[aria-pressed="true"]{background:var(--v);border-color:var(--v);color:var(--v-ink)}
 .wknav{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:6px}
 .wknav .icon-btn{width:44px;height:44px;font-size:22px}
 .wk-mid{text-align:center;display:flex;flex-direction:column;gap:1px;background:none;border:0}
@@ -207,7 +209,7 @@ details.dd .ddb{padding:4px 0 12px;border-top:1px solid var(--line);display:flex
 .stepper b{min-width:26px;text-align:center}
 code,.code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:block;white-space:pre-wrap;word-break:break-word}
 /* sheets */
-.overlay{position:fixed;inset:0;background:rgba(10,8,6,.45);display:flex;align-items:flex-end;justify-content:center;z-index:20;animation:fade .18s ease-out}
+.overlay{position:fixed;inset:0;background:rgba(3,6,10,.6);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:flex;align-items:flex-end;justify-content:center;z-index:20;animation:fade .18s ease-out}
 .sheet{background:var(--paper);width:100%;max-width:640px;max-height:92%;max-height:92dvh;border-radius:22px 22px 0 0;display:flex;flex-direction:column;animation:rise .22s ease-out}
 .sheet.tall{height:92%;height:92dvh}
 .sheet-head{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 8px;gap:8px}
@@ -247,7 +249,7 @@ code,.code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12p
 .chk{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line)}
 .chk:first-child{border-top:0}
 .box{flex:none;width:48px;height:56px;background:none;border:0;display:flex;align-items:center;justify-content:center}
-.box i{width:28px;height:28px;border-radius:50%;border:2px solid var(--muted);display:flex;align-items:center;justify-content:center;font-style:normal;font-size:16px;color:#fff}
+.box i{width:28px;height:28px;border-radius:50%;border:2px solid var(--muted);display:flex;align-items:center;justify-content:center;font-style:normal;font-size:16px;color:var(--good-ink)}
 .box.on i{background:var(--good);border-color:var(--good)}
 .chk-main{flex:1;min-width:0;text-align:left;background:none;border:0;padding:10px 0;display:flex;flex-direction:column;gap:1px}
 .chk-main b{font-family:var(--font-display);font-size:17px;font-weight:600}
@@ -284,7 +286,7 @@ a.idl{color:inherit;font-weight:600;text-decoration:none;overflow-wrap:anywhere}
 details.dd details.sub>summary{font-family:inherit;font-weight:400;font-size:16px;padding:0;min-height:44px}
 
 .sel{width:100%;min-height:50px;padding:0 44px 0 16px;border:1px solid var(--line);border-radius:14px;background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b6560' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center/20px;font-family:var(--font-display);font-weight:600;font-size:18px}
-.fab{position:fixed;right:20px;bottom:calc(env(safe-area-inset-bottom) + 84px);width:58px;height:58px;border-radius:50%;border:0;background:var(--accent);color:var(--accent-ink);font-size:32px;line-height:1;box-shadow:0 6px 18px rgba(0,0,0,.28);z-index:5;display:flex;align-items:center;justify-content:center;padding:0 0 3px}
+.fab{position:fixed;right:20px;bottom:calc(env(safe-area-inset-bottom) + 84px);width:58px;height:58px;border-radius:50%;border:0;background:var(--accent);color:var(--accent-ink);font-size:32px;line-height:1;box-shadow:0 8px 24px var(--glow),0 6px 18px rgba(0,0,0,.3);z-index:5;display:flex;align-items:center;justify-content:center;padding:0 0 3px}
 .rate{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
 .rate button{min-height:56px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:20px}
 .rate button:active{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
@@ -322,6 +324,30 @@ details.dd summary .icon-btn{margin-left:4px;flex:none}
 .ddb>.srow{padding:9px 0}
 .ddb>details.sub>summary.srow{padding:9px 0}
 .ddb>details.sub>.srow{padding:5px 0}
+
+/* ---- skin: clean, futuristic ---- */
+body{font-variant-numeric:tabular-nums;letter-spacing:-.005em}
+.app{background:radial-gradient(120% 46% at 50% -8%,var(--glow),transparent 70%),var(--paper)}
+h1,h2,h3{letter-spacing:-.025em}
+.top h1{font-weight:700;letter-spacing:-.03em}
+.card{border-radius:16px;border-color:var(--line)}
+.btn{border-radius:12px;letter-spacing:.01em;box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 60%,transparent),0 6px 20px var(--glow)}
+.btn.ghost,.btn.soft,.btn.danger{box-shadow:none}
+.btn.soft{background:var(--accent-soft)}
+.tabs{border-top:1px solid var(--line);background:color-mix(in srgb,var(--card) 88%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.tab{font-size:11px;font-weight:500;letter-spacing:.03em}
+.tab[aria-current="page"]{color:var(--accent)}
+.tab[aria-current="page"] svg{filter:drop-shadow(0 0 6px var(--glow))}
+.seg{border-radius:12px;background:var(--card)}
+.seg button[aria-pressed="true"]{box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 55%,transparent),0 4px 14px var(--glow)}
+.pill{letter-spacing:.02em}
+.sheet{border-top:1px solid var(--line)}
+.sheet.pop{border:1px solid var(--line)}
+.inp,.sel,.wi,input[type=time],input[type=date]{background:var(--paper);border-color:var(--line)}
+.inp:focus,.sel:focus,.wi:focus{border-color:var(--accent);outline:0;box-shadow:0 0 0 3px var(--glow)}
+.sw[aria-checked=true]{background:var(--accent)}
+.sw::after{background:#fff}
+.kpi b,.wk-mid b,.sum .s b{font-weight:700;letter-spacing:-.03em}
 
 </style>
 </head>
@@ -1219,7 +1245,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v61';
+const APP_V='v62';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
