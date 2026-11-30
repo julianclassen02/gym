@@ -376,7 +376,7 @@ div.rec.ro{cursor:default;pointer-events:none}
 </head>
 <body>
 <div class="app">
-  <header class="top"><div><h1 id="ttl">This week</h1><div class="sub" id="sub"></div></div><div id="topact"></div></header>
+  <header class="top"><div><h1 id="ttl">Schedule</h1><div class="sub" id="sub"></div></div><div id="topact"></div></header>
   <main id="view" aria-live="polite"></main>
   <nav class="tabs" aria-label="Sections">
     <button class="tab" data-act="tab" data-tab="week"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Week</button>
@@ -1277,7 +1277,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v7.7';
+const APP_V='v7.8';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1540,7 +1540,7 @@ function profSummary(who){
   return (p.bw?p.bw+' kg · ':'')+'5k '+fmtTime(p.pace5k);
 }
 
-const TITLES={week:['This week'],log:['Log'],workouts:['Workouts'],progress:['Progress']};
+const TITLES={week:['Schedule'],log:['Log'],workouts:['Workouts'],progress:['Progress']};
 function gearBtn(){const w=me();return '<button class="icon-btn ring" data-act="settings" aria-label="Settings" style="font-family:var(--font-display);font-weight:700;font-size:19px;color:var(--'+who2cls(w)+');background:var(--'+who2cls(w)+'-soft);border-color:transparent">'+PN[w][0]+'</button>';}
 function render(keep){sweepFinished();
   document.documentElement.dataset.me=me();
@@ -1662,7 +1662,7 @@ function setWeight(d,id,k,df){
 function setsDone(dl,id){return dl.entries.filter(function(e){return e.ex===id;}).reduce(function(t,e){return t+(+e.n||1);},0);}
 function woSelect(c,cur,act,own,run,rest){
   return '<select class="sel" data-sel="'+act+'" aria-label="Choose workout">'+(cur?'':'<option value="" selected disabled>Choose workout</option>')
-    +presetList(c).map(function(p){return '<option value="'+p.id+'"'+(cur===p.id?' selected':'')+'>'+esc(p.name)+'</option>';}).join('')
+    +presetList(c).slice().sort(function(a,b){return a.name.localeCompare(b.name,undefined,{sensitivity:'base',numeric:true});}).map(function(p){return '<option value="'+p.id+'"'+(cur===p.id?' selected':'')+'>'+esc(p.name)+'</option>';}).join('')
     +(rest?'<option value="__rest"'+(cur==='__rest'?' selected':'')+'>Rest day</option>':'')+(run?'<option value="__run"'+(cur==='__run'?' selected':'')+'>Run</option>':'')+(own?'<option value="__own"'+(cur==='__own'?' selected':'')+'>Own workout</option>':'')+'</select>';
 }
 function sideUnit(ex){
