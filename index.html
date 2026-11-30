@@ -1212,7 +1212,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v51';
+const APP_V='v52';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1694,8 +1694,8 @@ function barRow(name,actual,target){
 function vProgress(){
   S.who=me();
   const who=S.who,c=CX();
-  let h='<div class="stack">'+seg('ptab',[['sets','Sets'],['strength','Strength'],['weight','Weight'],['cal','Calendar']],S.ptab,'','segp');
-  h+=({sets:pSets,strength:pStrength,weight:pWeight,cal:pCal})[S.ptab](who,c);
+  let h='<div class="stack">'+seg('ptab',[['cal','Sessions'],['sets','Sets'],['steps','Steps'],['weight','Weight'],['strength','Strength']],S.ptab,'','segp');
+  h+=({sets:pSets,steps:pSteps,strength:pStrength,weight:pWeight,cal:pCal})[S.ptab](who,c);
   return h+'</div>';
 }
 function pSets(who,c){
@@ -1813,12 +1813,15 @@ function pStrength(who,c){
   }
   return h;
 }
+function pSteps(who){
+  return stepsCard(who)||'<div class="card empty"><h3>No steps yet</h3></div>';
+}
 function stepsCard(who){
   const st=(S.steps&&S.steps[who])||{},ds=Object.keys(st).sort();
   if(!ds.length)return '';
   const last=ds[ds.length-1],ser=ds.map(function(d){return {iso:d,v:+st[d]||0};});
   const wk=ser.filter(function(p){return p.iso>addDays(last,-7);}),avg=wk.length?Math.round(wk.reduce(function(a,p){return a+p.v;},0)/wk.length):0;
-  return '<div class="card stack"><div class="label">Steps</div>'+rangeBar()+lineChart(inRange(ser),{label:'Daily steps',fmt:function(v){return Math.round(v).toLocaleString('en-GB');}})
+  return '<div class="card stack">'+rangeBar()+lineChart(inRange(ser),{label:'Daily steps',fmt:function(v){return Math.round(v).toLocaleString('en-GB');}})
     +'<div class="kpis"><div class="kpi"><b>'+(+st[last]).toLocaleString('en-GB')+'</b><span>'+(last===today()?'today':fmtShort(last))+'</span></div><div class="kpi"><b>'+avg.toLocaleString('en-GB')+'</b><span>7-day average</span></div></div></div>';
 }
 function pWeight(who,c){
@@ -1826,7 +1829,6 @@ function pWeight(who,c){
   // the box starts at this person's last weight, so + and − move from there
   if(S.wtFor!==who||S.wt==null||S.wt===''){S.wt=tr?tr.last:(S.profiles[who].bw||'');S.wtFor=who;}
   let h='<div class="card stack"><div class="label">Weekly weigh-in</div><div class="two">'+stp('Today (kg)','wt',S.wt,.1)+'<div style="display:flex;align-items:flex-end"><button class="btn block" data-act="save-weight" style="height:48px">Save</button></div></div></div>';
-  h+=stepsCard(who);
   if(!tr)return h+'<div class="note">Weigh in once a week, first thing in the morning is steadiest. The trend (not a single day) is what the Kitchen Table will use for portion sizes later.</div>';
   const ser=tr.series;
   h+='<div class="card stack">'+rangeBar()+lineChart(inRange(ser).map(function(p){return {iso:p.iso,v:p.v};}),{trend:inRange(ser).map(function(p){return {iso:p.iso,v:p.t};}),label:'Body weight',fmt:function(v){return v.toFixed(1);}})+'<div class="kpis"><div class="kpi"><b>'+tr.last+'</b><span>last (kg)</span></div><div class="kpi"><b>'+tr.trend+'</b><span>trend (kg)</span></div><div class="kpi"><b>'+(tr.perWeek==null?'–':(tr.perWeek>0?'+':'')+tr.perWeek)+'</b><span>kg / week</span></div></div></div>';
