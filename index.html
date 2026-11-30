@@ -1187,7 +1187,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v41';
+const APP_V='v42';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1486,6 +1486,8 @@ function vSetup(){
 }
 
 // ---- week ----
+const WK_FLOOR='2026-11-30';
+function wkMin(){return Math.round((new Date(mondayISO(WK_FLOOR)+'T00:00:00Z')-new Date(mondayISO(today())+'T00:00:00Z'))/604800000);}
 function weekBase(){return addDays(mondayISO(today()),S.weekOff*7);}
 function isDone(who,iso,r){
   const d=S.logs[who][iso];if(!d||r.kind!=='gym')return false;if(d.finished)return true;
@@ -1518,7 +1520,7 @@ function vWeek(){
   PEOPLE.forEach(function(w){if(!S.profiles[w].cal)h+='<div class="banner info">'+PN[w]+' has not calibrated yet, so beginner estimates are used. <button class="btn sm soft" data-act="cal" data-who="'+w+'" style="margin-top:6px">Calibrate '+PN[w]+'</button></div>';});
   if(weighDue(m)&&S.profiles[m].cal)h+='<div class="banner info"><b>Weekly weigh-in</b> is due. <button class="btn sm soft" data-act="weigh" style="margin-top:6px">Add weight</button></div>';
   const labelRange=fmtShort(base)+' – '+fmtShort(addDays(base,6));
-  h+='<div class="wknav"><button class="icon-btn" data-act="wk" data-d="-1" aria-label="Previous week">‹</button><button class="wk-mid" data-act="this-week"><b>'+labelRange+'</b><span>'+(S.weekOff===0?'This week':S.weekOff===1?'Next week':S.weekOff===-1?'Last week':(S.weekOff>0?S.weekOff+' weeks ahead':-S.weekOff+' weeks ago'))+'</span></button><button class="icon-btn" data-act="wk" data-d="1" aria-label="Next week">›</button></div>';
+  h+='<div class="wknav"><button class="icon-btn" data-act="wk" data-d="-1" aria-label="Previous week"'+(S.weekOff<=wkMin()?' disabled style="opacity:.3"':'')+'>‹</button><button class="wk-mid" data-act="this-week"><b>'+labelRange+'</b><span>'+(S.weekOff===0?'This week':S.weekOff===1?'Next week':S.weekOff===-1?'Last week':(S.weekOff>0?S.weekOff+' weeks ahead':-S.weekOff+' weeks ago'))+'</span></button><button class="icon-btn" data-act="wk" data-d="1" aria-label="Next week">›</button></div>';
   W.plan.forEach(function(d){h+=dayCard(d,c);});
   h+='</div>';
   return h;
@@ -2221,7 +2223,7 @@ const ACT={
   cal:function(el){openCal(el.dataset.who);},
   'cal-save':function(el){saveCal(el.closest('.overlay')._ctx);},
   'setup-done':function(){S.setupDone=true;lsSet('gym-setup','1');S.who=me();S.tab='week';changed();render();},
-  wk:function(el){S.weekOff+=+el.dataset.d;render(true);},
+  wk:function(el){S.weekOff=Math.max(wkMin(),S.weekOff+ +el.dataset.d);render(true);},
   'this-week':function(){S.weekOff=0;render();},
   filter:function(el){S.filter=el.dataset.val;render(true);},
   shift:function(el){openDay(el.dataset.iso,el.dataset.who);},
