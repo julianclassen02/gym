@@ -313,6 +313,7 @@ details.dd summary .icon-btn{margin-left:4px;flex:none}
 
 .item>button.nm{background:none;border:0;padding:0;text-align:left;font:inherit;color:inherit;align-self:stretch;display:flex;flex-direction:column;justify-content:center}
 .item .lnk{flex:none;width:44px;height:44px;margin:-6px -6px -6px 0;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--accent)}
+.kpi b.est{color:var(--muted);font-weight:500}
 
 </style>
 </head>
@@ -1199,7 +1200,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v46';
+const APP_V='v47';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1500,6 +1501,12 @@ function vSetup(){
 // ---- week ----
 const WK_FLOOR='2026-11-30';
 function wkMin(){return Math.round((new Date(mondayISO(WK_FLOOR)+'T00:00:00Z')-new Date(mondayISO(today())+'T00:00:00Z'))/604800000);}
+function calMin(mode){
+  const f=parseISO(WK_FLOOR),t=parseISO(today());
+  if(mode==='week')return wkMin();
+  if(mode==='year')return f.getUTCFullYear()-t.getUTCFullYear();
+  return (f.getUTCFullYear()*12+f.getUTCMonth())-(t.getUTCFullYear()*12+t.getUTCMonth());
+}
 function weekBase(){return addDays(mondayISO(today()),S.weekOff*7);}
 function isDone(who,iso,r){
   const d=S.logs[who][iso];if(!d||r.kind!=='gym')return false;if(d.finished)return true;
@@ -1678,7 +1685,7 @@ function vProgress(){
 }
 function pSets(who,c){
   const prof=S.profiles[who],ws=addDays(mondayISO(today()),S.pWeekOff*7),res=weekSets(c,who,ws);
-  let h='<div class="wknav"><button class="icon-btn" data-act="pwk" data-d="-1" aria-label="Previous week">‹</button><button class="wk-mid" data-act="pwk" data-d="0"><b>'+fmtShort(ws)+' – '+fmtShort(addDays(ws,6))+'</b><span>'+(S.pWeekOff===0?'This week':S.pWeekOff===-1?'Last week':S.pWeekOff+' weeks')+'</span></button><button class="icon-btn" data-act="pwk" data-d="1" aria-label="Next week">›</button></div>';
+  let h='<div class="wknav"><button class="icon-btn" data-act="pwk" data-d="-1" aria-label="Previous week"'+(S.pWeekOff<=wkMin()?' disabled style="opacity:.3"':'')+'>‹</button><button class="wk-mid" data-act="pwk" data-d="0"><b>'+fmtShort(ws)+' – '+fmtShort(addDays(ws,6))+'</b><span>'+(S.pWeekOff===0?'This week':S.pWeekOff===-1?'Last week':S.pWeekOff+' weeks')+'</span></button><button class="icon-btn" data-act="pwk" data-d="1" aria-label="Next week">›</button></div>';
   h+='<div class="card">';
   MUSCLES.forEach(function(m){h+=barRow(m[1],res.sets[m[0]],prof.targets[m[0]]);});
   h+='</div>';
@@ -1744,7 +1751,7 @@ function pCal(who,c){
     body='<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">'+mh+'</div>';
     label=y+' · '+total+' workout'+(total===1?'':'s');
   }
-  h+='<div class="wknav"><button class="icon-btn" data-act="calnav" data-d="-1" aria-label="Previous">‹</button><button class="wk-mid" data-act="calnav" data-d="0"><b>'+esc(label)+'</b></button><button class="icon-btn" data-act="calnav" data-d="1" aria-label="Next">›</button></div>';
+  h+='<div class="wknav"><button class="icon-btn" data-act="calnav" data-d="-1" aria-label="Previous"'+(cal.off<=calMin(cal.mode)?' disabled style="opacity:.3"':'')+'>‹</button><button class="wk-mid" data-act="calnav" data-d="0"><b>'+esc(label)+'</b></button><button class="icon-btn" data-act="calnav" data-d="1" aria-label="Next">›</button></div>';
   return h+body;
 }
 const RANGES=[['3','3M'],['6','6M'],['12','12M'],['max','Max']];
@@ -1763,7 +1770,7 @@ function pStrength(who,c){
   if(!ids.length)return '<div class="card empty"><h3>No strength data yet</h3><p class="muted">Log a few sets and each lift gets an estimated one-rep max and a trend line.</p></div>';
   const sel=(S.pEx&&ids.indexOf(S.pEx)>=0)?S.pEx:ids[0],ex=exm[sel];
   let ser=e1rmSeries(c,who,sel),mode='e1rm';
-  const cp=calPoint(who,sel);
+  const cp=calPoint(who,sel),act=ser.length>0||exHistory(c,who,sel).length>0;
   if(!ser.length&&exHistory(c,who,sel).length){ser=repSeries(c,who,sel);mode='reps';}
   else if(cp){ser=[cp].concat(ser.filter(function(p){return p.iso>cp.iso;}));}
   let h='<input class="inp" data-filter="1" type="search" placeholder="Search exercises" aria-label="Search exercises" autocapitalize="off" autocorrect="off">';
@@ -1775,7 +1782,7 @@ function pStrength(who,c){
     const cut=addDays(last.iso,-28),older=ser.filter(function(p){return p.iso<=cut;});
     const base=older.length?older[older.length-1].v:null,diff=base!=null?last.v-base:null;
     const u=mode==='e1rm'?' kg':'';
-    h+='<div class="kpis"><div class="kpi"><b>'+r1(last.v)+u+'</b><span>latest</span></div><div class="kpi"><b>'+r1(best)+u+'</b><span>best</span></div><div class="kpi"><b>'+(diff==null?'–':(diff>0?'+':'')+r1(diff)+u)+'</b><span>vs 4 weeks ago</span></div></div>';
+    h+='<div class="kpis"><div class="kpi"><b'+(act?'':' class="est"')+'>'+r1(last.v)+u+'</b><span>latest</span></div><div class="kpi"><b'+(act?'':' class="est"')+'>'+r1(best)+u+'</b><span>best</span></div><div class="kpi"><b>'+(diff==null?'–':(diff>0?'+':'')+r1(diff)+u)+'</b><span>vs 4 weeks ago</span></div></div>';
   }else h+='<p class="muted">Log a set to start the trend.</p>';
   const ns=nextStep(c,who,ex,c.boost[who]);
   if(ns)h+='<div class="note good">'+esc(ns)+'</div>';
@@ -2422,7 +2429,7 @@ const ACT={
   },
   segset:function(el){const ov=el.closest('.overlay');if(ov){setPath(ov._ctx.d,el.dataset.path,el.dataset.val);ov._ctx.render();}},
   calmode:function(el){S.cal={mode:el.dataset.val,off:0};render(true);},
-  calnav:function(el){const c=S.cal||(S.cal={mode:'month',off:0}),d=+el.dataset.d;c.off=d===0?0:c.off+d;render(true);},
+  calnav:function(el){const c=S.cal||(S.cal={mode:'month',off:0}),d=+el.dataset.d;c.off=d===0?0:Math.max(calMin(c.mode),c.off+d);render(true);},
   'push-on':async function(){
     if(!SY.cfg){toast('Connect sync first.');return;}
     if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){toast('Open the app from the Home Screen icon first.');return;}
@@ -2466,7 +2473,7 @@ const ACT={
   segp:function(el){S.ptab=el.dataset.val;render(true);},
   segme:function(el){S.me=el.dataset.val;lsSet('gym-me',S.me);S.who=S.me;render(true);},
   segpref:function(el){const p=el.dataset.path.split('.');S.profiles[p[0]][p[1]]=el.dataset.val;changed();render(true);},
-  pwk:function(el){const d=+el.dataset.d;S.pWeekOff=d===0?0:S.pWeekOff+d;render(true);},
+  pwk:function(el){const d=+el.dataset.d;S.pWeekOff=d===0?0:Math.max(wkMin(),S.pWeekOff+d);render(true);},
   pex:function(el){S.pEx=el.dataset.id;render(true);},
   pstep:function(el){const p=S.profiles[el.dataset.who],k=el.dataset.key;p[k]=clamp((+p[k]||0)+(+el.dataset.d),+el.dataset.min,+el.dataset.max);changed();render(true);},
   tstep:function(el){const p=S.profiles[el.dataset.who],m=el.dataset.m;p.targets[m]=clamp((+p.targets[m]||0)+(+el.dataset.d),1,40);changed();render(true);},
