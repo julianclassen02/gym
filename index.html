@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="format-detection" content="telephone=no">
 <meta name="apple-mobile-web-app-title" content="Gym">
-<meta name="theme-color" content="#fdfeeb" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#021227" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f5f7f8" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#021227" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Gym</title>
@@ -17,12 +17,12 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  --paper:#fdfeeb; --card:#ffffff; --ink:#021227; --muted:#4f6370; --line:#e1e5c9;
-  --accent:#021227; --accent-ink:#c3e210; --accent-soft:#eaf3a6;
-  --j:#1f4fd8; --j-soft:#e0e9ff; --j-ink:#ffffff; --v:#b0208a; --v-soft:#fbe1f1; --v-ink:#ffffff;
-  --good:#516a00; --good-soft:#eaf3a6; --good-ink:#ffffff;
+  --paper:#f5f7f8; --card:#ffffff; --ink:#021227; --muted:#4f6370; --line:#dde4e8;
+  --accent:#021227; --accent-ink:#c3e210; --accent-soft:#e7edf0;
+  --j:#223947; --j-soft:#dfe7ec; --j-ink:#fdfeeb; --v:#697d00; --v-soft:#e9f2a0; --v-ink:#ffffff;
+  --good:#223947; --good-soft:#e7edf0; --good-ink:#ffffff;
   --warn:#8f5200; --warn-soft:#fcefcc; --bad:#c62828;
-  --glow:rgba(195,226,16,.22); --tab-on:#eaf3a6;
+  --glow:rgba(34,57,71,.05); --tab-on:#e7edf0;
   --shadow:0 1px 2px rgba(2,18,39,.05),0 10px 30px rgba(2,18,39,.08);
   --font-display:'Space Grotesk','Bricolage Grotesque',ui-rounded,system-ui,sans-serif;
   --font-body:'Inter','DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
@@ -32,7 +32,7 @@
   :root{
     --paper:#021227; --card:#122637; --ink:#fdfeeb; --muted:#93a6ab; --line:#223947;
     --accent:#c3e210; --accent-ink:#021227; --accent-soft:#2a3f2e;
-    --j:#7fb0ff; --j-soft:#0f2c4d; --j-ink:#021227; --v:#ff80d6; --v-soft:#3a1634; --v-ink:#2a0620;
+    --j:#fdfeeb; --j-soft:#223947; --j-ink:#021227; --v:#c3e210; --v-soft:#2a3f2e; --v-ink:#021227;
     --good:#c3e210; --good-soft:#26391f; --good-ink:#021227;
     --warn:#ffc35c; --warn-soft:#33290f; --bad:#ff7570;
     --glow:rgba(195,226,16,.09); --tab-on:transparent;
@@ -1245,7 +1245,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v63';
+const APP_V='v64';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
