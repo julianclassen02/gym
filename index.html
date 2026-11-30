@@ -294,12 +294,13 @@ details.dd details.sub>summary{font-family:inherit;font-weight:400;font-size:16p
 .wbox i{font-style:normal;color:var(--muted);font-size:15px;font-weight:400}
 .wi{width:62px;min-height:38px;padding:0 8px;text-align:right;border:1px solid var(--line);border-radius:10px;background:var(--paper);font-family:inherit;font-weight:400;font-size:15px;color:var(--ink)}
 .wi::placeholder{color:var(--muted);opacity:1}
-details.dd summary{flex-wrap:wrap}
+details.dd summary{gap:8px}
+details.dd summary .nm{flex:1;min-width:64px;font-size:16px;line-height:1.2}
 details.dd summary small{font-family:inherit;font-weight:400;font-size:15px}
-.wrow{flex:0 0 100%;display:flex;align-items:center;gap:10px;padding:0 0 12px;font-family:inherit;font-weight:400}
-.wrow .seg{flex:none;width:136px}
-.wrow .seg button{padding:7px 2px;font-size:13px}
-.wrow>small{margin-left:auto}
+details.dd summary .seg{flex:none;width:112px}
+details.dd summary .seg button{padding:6px 2px;font-size:12px}
+details.dd summary .wi{width:52px;padding:0 6px}
+details.dd summary small{white-space:nowrap}
 .wtx{display:flex;align-items:center;gap:6px;padding-right:6px;font-size:15px;font-weight:400;color:var(--muted);white-space:nowrap}
 .wtx .wi{color:var(--ink)}
 details.dd summary .icon-btn{margin-left:4px;flex:none}
@@ -1189,7 +1190,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v43';
+const APP_V='v44';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1579,8 +1580,10 @@ function exBlock(c,who,ex,e,dl,ox,open,rows,del){
   const wt=dl.wt&&+dl.wt[id]>0?+dl.wt[id]:0,hasW=df.w>0||wt>0,edit=hasW&&ex.equip!=='home',eff=wt||df.w,ind=edit&&!!(dl.ind&&dl.ind[id]);
   const rep=df.r+(sec?' s':''),sr=(e.sets||rows)+' × '+rep;
   const x=del?'<button class="icon-btn" data-act="ex-del" data-ex="'+id+'" aria-label="Remove exercise">×</button>':'';
-  let h='<details class="dd" data-ex="'+id+'"'+(open?' open':'')+'><summary><span>'+esc(ex.name)+'</span>'+(edit?'':'<small class="muted">'+(hasW?fmtKg(eff)+' kg · ':'')+sr+'</small>')+x;
-  if(edit)h+='<div class="wrow"><div class="seg" role="group"><button data-act="wmode" data-ex="'+id+'" data-val="same" aria-pressed="'+!ind+'">Same</button><button data-act="wmode" data-ex="'+id+'" data-val="set" aria-pressed="'+ind+'">Per set</button></div><span class="wbox"><input class="wi" inputmode="decimal" data-wt="'+id+'" placeholder="'+fmtKg(df.w)+'" value="'+(wt?fmtKg(wt):'')+'" aria-label="Weight in kg"><i>kg</i></span><small class="muted">'+sr+'</small></div>';
+  let h='<details class="dd" data-ex="'+id+'"'+(open?' open':'')+'><summary><span class="nm">'+esc(ex.name)+'</span>';
+  if(edit)h+='<span class="wbox"><input class="wi" inputmode="decimal" data-wt="'+id+'" placeholder="'+fmtKg(df.w)+'" value="'+(wt?fmtKg(wt):'')+'" aria-label="Weight in kg"><i>kg</i></span><div class="seg" role="group"><button data-act="wmode" data-ex="'+id+'" data-val="same" aria-pressed="'+!ind+'">Same</button><button data-act="wmode" data-ex="'+id+'" data-val="set" aria-pressed="'+ind+'">Per set</button></div><small class="muted">'+sr+'</small>';
+  else h+='<small class="muted">'+(hasW?fmtKg(eff)+' kg · ':'')+sr+'</small>';
+  h+=x;
   h+='</summary><div class="ddb" style="padding:0;gap:0">';
   for(let k=1;k<=rows;k++){
     const on=k<=n,sw=dl.sw&&dl.sw[id]&&+dl.sw[id][k]>0?+dl.sw[id][k]:0,u=sec?'':' reps';
