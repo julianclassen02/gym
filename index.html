@@ -315,6 +315,7 @@ details.dd summary .icon-btn{margin-left:4px;flex:none}
 .item .lnk{flex:none;width:44px;height:44px;margin:-6px -6px -6px 0;display:flex;align-items:center;justify-content:center;color:var(--accent)}
 .item .lnk img{display:block;object-fit:contain}
 .kpi b.est{color:var(--muted);font-weight:500}
+.seg.tight button{flex:1 1 auto}
 
 </style>
 </head>
@@ -1212,7 +1213,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v55';
+const APP_V='v56';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1694,7 +1695,7 @@ function barRow(name,actual,target){
 function vProgress(){
   S.who=me();
   const who=S.who,c=CX();
-  let h='<div class="stack">'+seg('ptab',[['cal','Sessions'],['sets','Sets'],['steps','Steps'],['weight','Weight'],['strength','Strength']],S.ptab,'','segp');
+  let h='<div class="stack">'+seg('ptab',[['cal','Sessions'],['sets','Sets'],['steps','Steps'],['weight','Weight'],['strength','Strength']],S.ptab,'tight','segp');
   h+=({sets:pSets,steps:pSteps,strength:pStrength,weight:pWeight,cal:pCal})[S.ptab](who,c);
   return h+'</div>';
 }
@@ -1705,7 +1706,6 @@ function pSets(who,c){
   MUSCLES.forEach(function(m){h+=barRow(m[1],res.sets[m[0]],prof.targets[m[0]]);});
   h+='</div>';
   h+='<div class="kpis" style="grid-template-columns:1fr"><div class="kpi"><b>'+(res.gym+res.home)+'</b><span>sets logged this week</span></div></div>';
-  h+='<div class="note">The line marks a guideline, not a rule. Compound lifts also count half a set towards the muscles that help.</div>';
   return h;
 }
 function calPoint(who,id){
@@ -1792,7 +1792,7 @@ function pStrength(who,c){
   else if(cp){ser=[cp].concat(ser.filter(function(p){return p.iso>cp.iso;}));}
   let h='<input class="inp" data-filter="1" type="search" placeholder="Search exercises" aria-label="Search exercises" autocapitalize="off" autocorrect="off">';
   h+='<div class="chips">'+ids.map(function(id){return '<button class="chip" data-act="pex" data-id="'+id+'" data-name="'+esc((exm[id].name+' '+(exm[id].pri||[]).map(function(m){return MNAME[m]||m;}).join(' ')).toLowerCase())+'" aria-pressed="'+(id===sel)+'">'+esc(exm[id].name.replace(/ \(.*\)/,''))+'</button>';}).join('')+'</div>';
-  h+='<div class="card stack"><div class="set-hd"><span><b>'+esc(ex.name)+'</b><span>'+(mode==='e1rm'?'Estimated one-rep max from your best set each day':'Best reps in a set each day')+(cp&&mode==='e1rm'?(cp.def?' · dotted grey dot is a novice estimate':' · hollow dot is your calibration'):'')+'</span></span></div>';
+  h+='<div class="card stack"><div class="set-hd"><span><b>'+esc(ex.name)+'</b><span>'+(mode==='e1rm'?'Estimated one-rep max':'Best reps in a set each day')+'</span></span></div>';
   if(ser.length){
     h+=rangeBar()+lineChart(inRange(ser),{label:ex.name+' trend',fmt:function(v){return String(Math.round(v));}});
     const last=ser[ser.length-1],best=Math.max.apply(null,ser.map(function(p){return p.v;}));
@@ -1879,7 +1879,6 @@ function pWeight(who,c){
   if(!tr)return h+'<div class="note">Weigh in once a week, first thing in the morning is steadiest. The trend (not a single day) is what the Kitchen Table will use for portion sizes later.</div>';
   const ser=tr.series;
   h+='<div class="card stack">'+rangeBar()+lineChart(inRange(ser).map(function(p){return {iso:p.iso,v:p.v};}),{trend:inRange(ser).map(function(p){return {iso:p.iso,v:p.t};}),label:'Body weight',fmt:function(v){return v.toFixed(1);}})+'<div class="kpis"><div class="kpi"><b>'+tr.last+'</b><span>last (kg)</span></div><div class="kpi"><b>'+tr.trend+'</b><span>trend (kg)</span></div><div class="kpi"><b>'+(tr.perWeek==null?'–':(tr.perWeek>0?'+':'')+tr.perWeek)+'</b><span>kg / week</span></div></div></div>';
-  h+='<div class="note">Dashed line is the smoothed trend. Day-to-day swings of 1 kg or more are normal.</div>';
   return h;
 }
 
@@ -1922,12 +1921,12 @@ function settingsBody(){
   h+='</div></details>';
   h+='<div class="sect rows">';
   h+='<div class="srow" data-act="sync-now" role="button" tabindex="0"><span>Household sync</span><span class="syline-t '+hl+'"><i></i><span id="sy-status">'+esc(syLabel())+'</span></span></div>';
-  if(hl==='fix'||hl==='off'){
-    h+='<span class="small muted">'+(syPerm()?'Supabase needs one permission on the gym table. In Supabase → SQL Editor run: grant select, insert, update, delete on public.gym_docs to anon;':SY.tableMissing?'The gym table in Supabase is not set up yet. See the README for the one-time SQL.':hl==='off'?'Not connected. Paste the setup link from Kitchen Table below.':'Check the connection below.')+'</span>';
+  if(hl==='fix'){
+    h+='<span class="small muted">'+(syPerm()?'Supabase needs one permission on the gym table. In Supabase → SQL Editor run: grant select, insert, update, delete on public.gym_docs to anon;':SY.tableMissing?'The gym table in Supabase is not set up yet. See the README for the one-time SQL.':'Check the connection below.')+'</span>';
   }
   if(hl!=='ok'&&/^error/.test(SY.status||''))h+='<span class="small muted" style="overflow-wrap:anywhere">Details: '+esc(SY.status.slice(0,160))+(SY.ktErr?' · shifts: '+esc(SY.ktErr.slice(0,80)):'')+'</span>';
   h+='<details class="sub"'+(hl==='off'?' open':'')+'><summary class="srow"><span>Connection</span></summary>';
-  h+='<div class="field"><label for="sy-link">Easiest: paste Kitchen Table\'s setup link</label><input id="sy-link" class="inp" placeholder="https://…#kt=…" autocapitalize="off" autocorrect="off"></div><span class="small muted">Kitchen Table → Settings → copy setup link.</span>';
+  h+='<div class="field"><label for="sy-link">Easiest: paste Kitchen Table\'s setup link</label><input id="sy-link" class="inp" placeholder="https://…#kt=…" autocapitalize="off" autocorrect="off"></div>';
   h+='<div class="field"><label for="sy-url">Project URL</label><input id="sy-url" class="inp" placeholder="https://xxxx.supabase.co" autocapitalize="off" autocorrect="off" value="'+esc(SY.cfg?SY.cfg.url:'')+'"></div><div class="field"><label for="sy-key">Anon key</label><input id="sy-key" class="inp" placeholder="'+(SY.cfg?'saved, leave empty to keep':'sb_publishable_…')+'" autocapitalize="off" autocorrect="off"></div><div class="field"><label for="sy-code">Household code</label><input id="sy-code" class="inp" autocapitalize="off" autocorrect="off" value="'+esc(SY.cfg?SY.cfg.code:'')+'"></div>';
   h+='<button class="btn block" data-act="sync-save">Save connection</button>';
   if(SY.cfg)h+='<div class="row-actions"><button class="btn sm ghost" data-act="sync-link">Copy setup link for Viv</button><button class="btn sm danger" data-act="sync-off">Disconnect</button></div>';
