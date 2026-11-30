@@ -1273,7 +1273,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v7.2';
+const APP_V='v7.3';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1538,7 +1538,7 @@ function profSummary(who){
 
 const TITLES={week:['This week'],log:['Log'],workouts:['Workouts'],progress:['Progress']};
 function gearBtn(){const w=me();return '<button class="icon-btn ring" data-act="settings" aria-label="Settings" style="font-family:var(--font-display);font-weight:700;font-size:19px;color:var(--'+who2cls(w)+');background:var(--'+who2cls(w)+'-soft);border-color:transparent">'+PN[w][0]+'</button>';}
-function render(keep){
+function render(keep){sweepFinished();
   document.documentElement.dataset.me=me();
   const tc=document.querySelector('meta[name=theme-color]');if(tc)tc.content=me()==='viv'?'#f7e9e5':'#edf1e4';
   const view=$('#view'),tabs=$('.tabs');
@@ -2050,6 +2050,21 @@ function closeSheet(el){const ov=el?el.closest('.overlay'):layer.lastElementChil
 function confirmBox(msg,okLabel,onOk,plain){
   openSheet({title:'Are you sure?',cls:'pop',ovCls:'ovc',body:function(){return '<p>'+esc(msg)+'</p>';},
     foot:function(){return '<button class="btn ghost" data-act="close">'+(plain?'Back':'Cancel')+'</button><button class="btn"'+(plain?'':' style="background:var(--bad);color:#fff"')+' data-act="confirm-ok">'+esc(okLabel)+'</button>';},ctx:{ok:onOk}});
+}
+// The Week schedule is the source of truth: a finished session only stands while the day is still planned as that workout.
+function sweepFinished(){
+  let n=0;
+  PEOPLE.forEach(function(w){
+    const L=S.logs[w]||{};
+    Object.keys(L).forEach(function(iso){
+      const d=L[iso],s=S.sched[iso]&&S.sched[iso][w];
+      if(!d||!d.finished||!s||!s.preset)return;
+      if(s.preset==='__rest'&&(d.pid||d.entries.length)){delete L[iso];n++;}
+      else if(d.pid&&s.preset!=='__rest'&&s.preset!==d.pid){['finished','rate','min','wk','pid'].forEach(function(k){delete d[k];});cleanLog(w,iso);n++;}
+    });
+  });
+  if(n)changed();
+  return n;
 }
 function refresh(el){const ov=el&&el.closest?el.closest('.overlay'):null;if(ov)ov._ctx.render();else render(true);}
 
