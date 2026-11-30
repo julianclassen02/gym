@@ -1163,7 +1163,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v38';
+const APP_V='v39';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1537,7 +1537,7 @@ function woSelect(c,cur,act,own,run,rest){
     +presetList(c).map(function(p){return '<option value="'+p.id+'"'+(cur===p.id?' selected':'')+'>'+esc(p.name)+'</option>';}).join('')
     +(rest?'<option value="__rest"'+(cur==='__rest'?' selected':'')+'>Rest day</option>':'')+(run?'<option value="__run"'+(cur==='__run'?' selected':'')+'>Run</option>':'')+(own?'<option value="__own"'+(cur==='__own'?' selected':'')+'>Own workout</option>':'')+'</select>';
 }
-function exBlock(c,who,ex,e,dl,ox,open,rows){
+function exBlock(c,who,ex,e,dl,ox,open,rows,del){
   const id=ex.id,sec=ex.unit==='sec',df=logDefaults(c,who,ex,e),n=setsDone(dl,id);
   const lab=(df.w>0?df.w+' kg · ':'')+df.r+(sec?' s':' reps');
   let h='<details class="dd" data-ex="'+id+'"'+(open?' open':'')+'><summary><span>'+esc(ex.name)+'<br><small class="muted" style="font-weight:400;font-size:13px">'+esc(lab)+'</small></span><span class="small muted">'+Math.min(n,rows)+'/'+rows+'</span></summary><div class="ddb" style="padding:0;gap:0">';
@@ -1545,6 +1545,7 @@ function exBlock(c,who,ex,e,dl,ox,open,rows){
     const on=k<=n;
     h+='<div class="chk"><button class="box'+(on?' on':'')+'" data-act="'+(on?'untick':'tick')+'" data-ex="'+id+'" data-k="'+k+'" aria-label="Set '+k+'"><i>'+(on?'✓':'')+'</i></button><span class="chk-main" style="padding:10px 0"><b>Set '+k+'</b></span><span class="small muted" style="padding-right:6px">'+esc(lab)+'</span></div>';
   }
+  if(del)h+='<div style="padding:10px 0 4px"><button class="btn sm danger" data-act="ex-del" data-ex="'+id+'">Remove exercise</button></div>';
   return h+'</div></details>';
 }
 function vLog(){
@@ -1559,7 +1560,7 @@ function vLog(){
     h+=woSelect(c,'__own','sel-log',true);
     exs.forEach(function(id){
       const ex=exm[id],rr=repRange(c,who,ex,0),n=setsDone(dl,id);
-      h+=exBlock(c,who,ex,{lo:rr[0],hi:rr[1]},dl,ox,ox[who+id]||!n,n+1);
+      h+=exBlock(c,who,ex,{lo:rr[0],hi:rr[1]},dl,ox,ox[who+id]||!n,n+1,true);
     });
     h+='<button class="btn soft block" data-act="own-add">Add exercise</button>';
     if(dl.entries.length)h+='<button class="btn block" data-act="own-finish">Save and finish</button>';
@@ -1582,7 +1583,7 @@ function vLog(){
   const planned={};wo.exercises.forEach(function(e){planned[e.ex.id]=1;});
   const exm2=exMap(c),extra=[];
   dl.entries.forEach(function(e){if(!planned[e.ex]&&exm2[e.ex]&&extra.indexOf(e.ex)<0)extra.push(e.ex);});
-  extra.forEach(function(id){const ex=exm2[id],rr=repRange(c,who,ex,0),n=setsDone(dl,id);h+=exBlock(c,who,ex,{lo:rr[0],hi:rr[1]},dl,ox,ox[who+id],n+(fin?0:1));});
+  extra.forEach(function(id){const ex=exm2[id],rr=repRange(c,who,ex,0),n=setsDone(dl,id);h+=exBlock(c,who,ex,{lo:rr[0],hi:rr[1]},dl,ox,ox[who+id],n+(fin?0:1),true);});
   h+='<button class="btn block'+(fin?' ghost':'')+'" data-act="finish">'+(fin?'Workout finished ✓':'Finish workout')+'</button>';
   return h+'</div>';
 }
@@ -2228,6 +2229,16 @@ const ACT={
     S.sched[iso]=S.sched[iso]||{};
     S.sched[iso][who]=Object.assign(S.sched[iso][who]||{},{preset:v});
     changed();render(true);
+  },
+  'ex-del':function(el){
+    const id=el.dataset.ex,who=S.who,iso=today(),d=dayLog(who,iso,false);if(!d)return;
+    const go=function(){
+      const pw=(d.own&&!d.finished)?null:togetherWith(iso,who);
+      dropSets(d,id,0);d.exs=(d.exs||[]).filter(function(x){return x!==id;});
+      if(pw){const pd=dayLog(pw,iso,false);if(pd){dropSets(pd,id,0);cleanLog(pw,iso);}}
+      cleanLog(who,iso);changed();render(true);
+    };
+    if(setsDone(d,id))confirmBox('Remove this exercise and its logged sets?','Remove',go);else go();
   },
   'own-add':function(){
     openPicker(function(id){
