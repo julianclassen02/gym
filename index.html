@@ -1163,7 +1163,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v37';
+const APP_V='v38';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1291,7 +1291,10 @@ async function syRun(){
       const r=remote[k],rh=syH(r.data),lh=(k in local)?syH(local[k]):null,b=SY.base[k];
       if(lh===rh){SY.base[k]={h:rh,t:r.updated_at};return;}
       const localEdited=lh!==null&&b&&b.h!==lh;
-      if(localEdited)return;
+      if(localEdited){
+        if(/^l:/.test(k)&&r.data&&typeof r.data==='object'){syApply(k,mergeLogDoc(local[k],r.data));chg=true;}
+        return;
+      }
       if(lh===null&&b&&b.h===rh)return;
       syApply(k,r.data);SY.base[k]={h:rh,t:r.updated_at};chg=true;
     });
@@ -1325,6 +1328,21 @@ async function syRun(){
   if(SY.dirty&&!document.querySelector('.overlay')&&!/INPUT|TEXTAREA/.test((document.activeElement||{}).tagName||'')){SY.dirty=false;render(true);}
   const sl=document.getElementById('sy-status');if(sl)sl.textContent=syLabel();
   if(SY.again){SY.again=false;syKick();}
+}
+// Two phones logging the same day (training together): keep every set from both, minus sets either one removed.
+function mergeLogDoc(a,b){
+  const out=Object.assign({},b,a),del={};
+  [b.del||{},a.del||{}].forEach(function(m){Object.keys(m).forEach(function(k){del[k]=Math.max(del[k]||0,+m[k]||0);});});
+  const byId={};
+  (b.entries||[]).concat(a.entries||[]).forEach(function(e){
+    const x=byId[e.id];
+    if(!x||(+e.n||1)<(+x.n||1))byId[e.id]=e;
+  });
+  out.entries=Object.keys(byId).map(function(k){return byId[k];}).filter(function(e){return !(del[e.id]>=(+e.t||0));}).sort(function(x,y){return (+x.t||0)-(+y.t||0);});
+  if(Object.keys(del).length)out.del=del;
+  const runs={};(b.runs||[]).concat(a.runs||[]).forEach(function(r){runs[r.id]=runs[r.id]||r;});
+  if(Object.keys(runs).length)out.runs=Object.keys(runs).map(function(k){return runs[k];});
+  return out;
 }
 function syKick(){if(!SY.cfg)return;clearTimeout(SY.timer);SY.timer=setTimeout(syRun,700);}
 function syLabel(){
@@ -1561,6 +1579,10 @@ function vLog(){
     const n=setsDone(dl,e.ex.id),open=ox[who+e.ex.id]||(!anyOpen&&first&&!n);first=false;
     h+=exBlock(c,who,e.ex,e,dl,ox,open,Math.max(e.sets,n));
   });
+  const planned={};wo.exercises.forEach(function(e){planned[e.ex.id]=1;});
+  const exm2=exMap(c),extra=[];
+  dl.entries.forEach(function(e){if(!planned[e.ex]&&exm2[e.ex]&&extra.indexOf(e.ex)<0)extra.push(e.ex);});
+  extra.forEach(function(id){const ex=exm2[id],rr=repRange(c,who,ex,0),n=setsDone(dl,id);h+=exBlock(c,who,ex,{lo:rr[0],hi:rr[1]},dl,ox,ox[who+id],n+(fin?0:1));});
   h+='<button class="btn block'+(fin?' ghost':'')+'" data-act="finish">'+(fin?'Workout finished ✓':'Finish workout')+'</button>';
   return h+'</div>';
 }
@@ -2080,6 +2102,37 @@ function openRate(who,iso){
     body:function(){let h='<div class="rate">';for(let i=1;i<=10;i++)h+='<button data-act="rate" data-v="'+i+'">'+i+'</button>';return h+'</div>';}});
 }
 
+// ---- training together: sets ticked on one phone land in both people's logs ----
+function togetherWith(iso,who){
+  const q=recOf(iso,who);
+  if(!(q.day.together&&q.r.kind==='gym'))return null;
+  const o=who==='julian'?'viv':'julian';
+  return q.day[o].kind==='gym'?o:null;
+}
+// bring a person's count of sets for one exercise up to k (set k has an id of its own, so both phones agree on it)
+function addSets(w,iso,id,k,df){
+  const d=dayLog(w,iso,true);d.del=d.del||{};
+  while(setsDone(d,id)<k){
+    const n=setsDone(d,id)+1,sid=id+'#'+n;
+    if(d.entries.some(function(e){return e.id===sid;}))break;
+    delete d.del[sid];
+    d.entries.push({id:sid,ex:id,w:df.w,r:df.r,n:1,t:Date.now()});
+  }
+  if(!Object.keys(d.del).length)delete d.del;
+  delete d.finished;
+}
+function dropSets(d,id,keep){
+  let drop=setsDone(d,id)-keep;
+  d.del=d.del||{};
+  for(let i=d.entries.length-1;i>=0&&drop>0;i--){
+    const e=d.entries[i];if(e.ex!==id)continue;
+    const n=+e.n||1;
+    if(n<=drop){drop-=n;d.entries.splice(i,1);d.del[e.id]=Date.now()+1;}else{e.n=n-drop;drop=0;}
+  }
+  if(!Object.keys(d.del).length)delete d.del;
+  delete d.finished;
+}
+
 // ---- actions ----
 const ACT={
   close:function(el){
@@ -2100,7 +2153,15 @@ const ACT={
   shift:function(el){openDay(el.dataset.iso,el.dataset.who);},
   'save-day':function(el){saveDay(el.closest('.overlay')._ctx);},
   rec:function(el){openRec(el.dataset.iso,el.dataset.who);},
-  'rec-log':function(el){const c=el.closest('.overlay')._ctx;S.logDate=today();S.draft={ex:null,w:'',r:''};S.tab='log';$$('.overlay').forEach(function(o){o.remove();});render();},
+  'rec-log':function(el){
+    const c=el.closest('.overlay')._ctx,q=recOf(c.iso,c.d.who),who=me(),t=today();
+    if(q.r.kind==='gym'){
+      S.sched[t]=S.sched[t]||{};
+      S.sched[t][who]=Object.assign(S.sched[t][who]||{},{preset:q.r.type});
+      const d=dayLog(who,t,false);if(d&&d.own){delete d.own;delete d.exs;cleanLog(who,t);}
+      changed();
+    }
+    S.logDate=t;S.draft={ex:null,w:'',r:''};S.tab='log';$$('.overlay').forEach(function(o){o.remove();});render();},
   weigh:function(){openWeigh();},
   'save-weight':function(el){
     const v=num(S.wt);if(!(v>25&&v<250)){toast('Enter a weight in kg');return;}
@@ -2119,33 +2180,40 @@ const ACT={
   },
   tick:function(el){
     const id=el.dataset.ex,who=S.who,iso=today(),q=recOf(iso,who),c=q.cx,ex=exMap(c)[id];
-    const d0=dayLog(who,iso,false);let pe;
-    if(d0&&d0.own&&!d0.finished&&ex){const rr=repRange(c,who,ex,0);pe={lo:rr[0],hi:rr[1]};}
-    else{const wo=q.r.kind==='gym'?buildWorkout(c,who,q.r):null;pe=wo&&wo.exercises.find(function(e){return e.ex.id===id;});}
-    if(!ex||!pe)return;
-    const df=logDefaults(c,who,ex,pe),d=dayLog(who,iso,true);
-    d.entries.push({id:uid(),ex:id,w:df.w,r:df.r,n:1,t:Date.now()});
-    delete d.finished;(S.openEx=S.openEx||{})[who+id]=true;
+    if(!ex)return;
+    const d0=dayLog(who,iso,false),own=!!(d0&&d0.own&&!d0.finished);
+    const peFor=function(w,r){
+      const rr=repRange(c,w,ex,0);let pe={lo:rr[0],hi:rr[1]};
+      if(!own&&r&&r.kind==='gym'){const wo=buildWorkout(c,w,r),f=wo.exercises.find(function(e){return e.ex.id===id;});if(f)pe=f;}
+      return pe;
+    };
+    const k=setsDone(dayLog(who,iso,true),id)+1;
+    addSets(who,iso,id,k,logDefaults(c,who,ex,peFor(who,q.r)));
+    const pw=own?null:togetherWith(iso,who);
+    if(pw){const pr=recOf(iso,pw).r;addSets(pw,iso,id,k,logDefaults(c,pw,ex,peFor(pw,pr)));}
+    (S.openEx=S.openEx||{})[who+id]=true;
     changed();render(true);
   },
   untick:function(el){
-    const who=S.who,iso=today(),d=dayLog(who,iso,false),id=el.dataset.ex;if(!d)return;
-    let drop=setsDone(d,id)-(+el.dataset.k-1);
-    for(let i=d.entries.length-1;i>=0&&drop>0;i--){
-      const e=d.entries[i];if(e.ex!==id)continue;
-      const n=+e.n||1;
-      if(n<=drop){drop-=n;d.entries.splice(i,1);}else{e.n=n-drop;drop=0;}
-    }
-    delete d.finished;(S.openEx=S.openEx||{})[who+id]=true;
+    const who=S.who,iso=today(),id=el.dataset.ex,keep=+el.dataset.k-1;
+    const d=dayLog(who,iso,false);if(!d)return;
+    dropSets(d,id,keep);
+    const pw=togetherWith(iso,who);
+    if(pw){const pd=dayLog(pw,iso,false);if(pd){dropSets(pd,id,keep);cleanLog(pw,iso);}}
+    (S.openEx=S.openEx||{})[who+id]=true;
     cleanLog(who,iso);changed();render(true);
   },
   finish:function(){
-    const who=S.who,iso=today(),d=dayLog(who,iso,true);
-    if(d.finished){delete d.finished;delete d.wk;delete d.rate;}
-    else{d.finished=true;const q=recOf(iso,who);d.wk=presetName(q.cx,q.r.type);d.pid=q.r.type;}
-    if(!d.finished&&!d.entries.length)cleanLog(who,iso);
+    const who=S.who,iso=today(),d=dayLog(who,iso,true),pw=togetherWith(iso,who);
+    const fin=!d.finished;
+    [who].concat(pw?[pw]:[]).forEach(function(w){
+      const x=dayLog(w,iso,true),q=recOf(iso,w);
+      if(fin){x.finished=true;x.wk=presetName(q.cx,q.r.type);x.pid=q.r.type;}
+      else{delete x.finished;delete x.wk;delete x.rate;}
+      if(!x.finished&&!x.entries.length)cleanLog(w,iso);
+    });
     changed();render(true);
-    if(d.finished)openRate(who,iso);
+    if(fin)openRate(who,iso);
   },
   'sel-log':function(el){
     const who=S.who,iso=today(),v=el.dataset.id;
