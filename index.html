@@ -370,6 +370,7 @@ html.rotr body{transform:translateX(var(--sw)) rotate(90deg)}
 .ld-t{font-size:20px;font-weight:700}
 .sheet.pop{overflow:hidden}
 .sheet.pop .btn{white-space:nowrap;padding-left:12px;padding-right:12px}
+div.rec.ro{cursor:default;pointer-events:none}
 
 </style>
 </head>
@@ -1273,7 +1274,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v7.3';
+const APP_V='v7.4';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1622,7 +1623,8 @@ function dayCard(d,c){
     if(S.filter!=='both'&&S.filter!==w)return;
     const r=d[w],x=recText(r,c,w),quiet=(r.kind==='rest'||r.kind==='away'||r.kind==='light');
     const done=isDone(w,iso,r);
-    h+='<button class="rec '+who2cls(w)+(quiet?' quiet':'')+(done?' done':'')+'" data-act="rec" data-iso="'+iso+'" data-who="'+w+'"><span class="ic">'+x.ic+'</span><span class="tx"><b>'+PN[w]+' · '+esc(x.title)+'</b><span>'+esc(x.sub)+'</span></span><span class="tg">'+(done?pill('Logged ✓','good'):x.tag)+'</span></button>';
+    const mine=w===me();
+    h+='<'+(mine?'button data-act="rec" data-iso="'+iso+'" data-who="'+w+'"':'div')+' class="rec '+who2cls(w)+(mine?'':' ro')+(quiet?' quiet':'')+(done?' done':'')+'"><span class="ic">'+x.ic+'</span><span class="tx"><b>'+PN[w]+' · '+esc(x.title)+'</b><span>'+esc(x.sub)+'</span></span><span class="tg">'+(done?pill('Logged ✓','good'):x.tag)+'</span></'+(mine?'button':'div')+'>';
   });
   if(d.couldJoin)h+='<div class="note">Both free ('+hm(d.mutual.from)+'–'+hm(d.mutual.to)+'). '+PN[d.couldJoin]+' could join, optional.</div>';
   h+='</div>';
@@ -2185,14 +2187,14 @@ function saveTimeFrom(ov){
   const c=ov._ctx,s0=tmParse(c.d.start),e0=tmParse(c.d.end);
   if(s0==null||e0==null)return;
   if(e0<=s0){toast('End must be after the start');return;}
-  const q=recOf(c.iso,c.d.who),targets=q.r.together?PEOPLE:[c.d.who];
+  const q=recOf(c.iso,c.d.who),targets=[c.d.who];
   S.sched[c.iso]=S.sched[c.iso]||{};
   targets.forEach(function(w){S.sched[c.iso][w]=Object.assign(S.sched[c.iso][w]||{},{from:s0,mins:e0-s0});});
   changed();ov._ctx.render();render(true);
 }
 function recOf(iso,who){const cx=CX(),W=planWeek(S,cx,mondayISO(iso)),day=W.plan.find(function(x){return x.iso===iso;});return {cx:cx,day:day,r:day[who]};}
 function openRec(iso,who){
-  if(recOf(iso,who).day.together)who=me();
+  if(who!==me())return;
   openSheet({title:fmtDate(iso),cls:'tall',xAct:'rec-discard',ctx:{iso:iso,d:{who:who},snap:JSON.stringify(S.sched[iso]||null)},
     body:function(c){
       const q=recOf(c.iso,c.d.who),cx=q.cx,day=q.day,w=c.d.who,r=q.r;
@@ -2589,7 +2591,7 @@ const ACT={
     changed();render(true);
   },
   'choose-preset':function(el){
-    const ov=el.closest('.overlay'),c=ov._ctx,q=recOf(c.iso,c.d.who),targets=(q.r.together&&el.dataset.id!=='__rest')?PEOPLE:[c.d.who];
+    const ov=el.closest('.overlay'),c=ov._ctx,q=recOf(c.iso,c.d.who),targets=[c.d.who];
     S.sched[c.iso]=S.sched[c.iso]||{};
     targets.forEach(function(w){S.sched[c.iso][w]=Object.assign(S.sched[c.iso][w]||{},{preset:el.dataset.id});});
     changed();ov._ctx.render();render(true);
@@ -2716,7 +2718,7 @@ const ACT={
     refresh(el);
   },
   'reset-time':function(el){
-    const c=el.closest('.overlay')._ctx,q=recOf(c.iso,c.d.who),targets=q.r.together?PEOPLE:[c.d.who];
+    const c=el.closest('.overlay')._ctx,q=recOf(c.iso,c.d.who),targets=[c.d.who];
     if(S.sched[c.iso]){targets.forEach(function(w){const o=S.sched[c.iso][w];if(o){delete o.from;delete o.mins;if(!Object.keys(o).length)delete S.sched[c.iso][w];}});if(!Object.keys(S.sched[c.iso]).length)delete S.sched[c.iso];}
     changed();closeSheet(el);render(true);toast('Back to the suggested time');
   },
