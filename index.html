@@ -1277,7 +1277,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v7.5';
+const APP_V='v7.6';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1588,7 +1588,7 @@ function isDone(who,iso,r){
 }
 function recText(r,c,who){
   const t=r.from!=null?hm(r.from)+'–'+hm(r.to):'';
-  if(r.kind==='gym')return {ic:'🏋️',title:(r.hotel?'Hotel gym · ':'Gym · ')+presetName(c,r.type),sub:[t,r.mins+' min'].filter(Boolean).join(' · '),tag:''};
+  if(r.kind==='gym')return {ic:'🏋️',title:(r.hotel?'Hotel gym · ':'Gym · ')+presetName(c,r.type),sub:[t,(r.edited?'':'~')+r.mins+' min'].filter(Boolean).join(' · '),tag:''};
   if(r.kind==='run'){
     const b=buildRun(c,who,r);
     return {ic:'🏃',title:b.title,sub:[t,r.mins+' min · '+b.km+' km'].filter(Boolean).join(' · '),
@@ -1714,7 +1714,7 @@ function vNext(who,iso,dl){
   const when=n===1?'tomorrow':'in '+n+' days',t=r.from!=null?hm(r.from)+'–'+hm(r.to):'';
   h+='<div class="card nextwo"><div class="nw-k">Next workout</div><div class="nw-t">'+when+'</div>'
     +'<div class="nw-n">'+esc(presetName(nx.c,r.type))+'</div>'
-    +'<div class="muted">'+[fmtDate(nx.iso),t,r.mins+' min',wo.exercises.length+' exercises',r.together?'with '+PN[who==='julian'?'viv':'julian']:''].filter(Boolean).join(' · ')+'</div></div>';
+    +'<div class="muted">'+[fmtDate(nx.iso),t,(r.edited?'':'~')+r.mins+' min',wo.exercises.length+' exercises',r.together?'with '+PN[who==='julian'?'viv':'julian']:''].filter(Boolean).join(' · ')+'</div></div>';
   return h+'</div>';
 }
 function vLog(){
@@ -1988,7 +1988,7 @@ function woItems(){
   list.sort(function(a,b){return a.name.localeCompare(b.name,undefined,{sensitivity:'base',numeric:true});});
   return list.map(function(p){
     const st=presetStats(c,p),it=presetIntensity(c,p,st);
-    return '<div class="item"><button class="nm" data-act="edit-preset" data-id="'+p.id+'"><b>'+esc(p.name)+'</b><small>'+st.n+' exercise'+(st.n===1?'':'s')+' · '+st.mins+' min · '+(it.est?'~':'')+it.v.toFixed(1)+'/10</small></button>'+(p.url?'<a class="lnk" href="'+esc(p.url)+'" target="_blank" rel="noopener" aria-label="Open link">'+linkIcon(p.url)+'</a>':'')+'</div>';
+    return '<div class="item"><button class="nm" data-act="edit-preset" data-id="'+p.id+'"><b>'+esc(p.name)+'</b><small>'+st.n+' exercise'+(st.n===1?'':'s')+' · '+(st.logged?'':'~')+st.mins+' min · '+(it.est?'~':'')+it.v.toFixed(1)+'/10</small></button>'+(p.url?'<a class="lnk" href="'+esc(p.url)+'" target="_blank" rel="noopener" aria-label="Open link">'+linkIcon(p.url)+'</a>':'')+'</div>';
   }).join('');
 }
 function vWorkouts(){
