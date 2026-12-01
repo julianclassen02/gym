@@ -371,7 +371,10 @@ html.rotr body{transform:translateX(var(--sw)) rotate(90deg)}
 .sheet.pop{overflow:hidden}
 .sheet.pop .btn{white-space:nowrap;padding-left:12px;padding-right:12px}
 div.rec.ro{cursor:default;pointer-events:none}
-.rest{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 84px);transform:translateX(-50%);z-index:15;min-width:84px;padding:10px 20px;border-radius:99px;border:0;background:var(--ink);color:var(--paper);font:600 20px/1 var(--font-display,inherit);font-variant-numeric:tabular-nums;box-shadow:0 6px 18px rgba(0,0,0,.22)}
+.rest{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 84px);transform:translateX(-50%);z-index:15;display:flex;align-items:center;gap:4px;padding:4px;border-radius:99px;background:var(--ink);color:var(--paper);box-shadow:0 6px 18px rgba(0,0,0,.22)}
+.rest[hidden]{display:none}
+.rest button{border:0;background:transparent;color:inherit;font:600 20px/1 var(--font-display,inherit);font-variant-numeric:tabular-nums;padding:10px 14px;border-radius:99px;min-width:64px}
+.rest button+button{font-size:15px;background:rgba(255,255,255,.16)}
 .rest.go{background:var(--accent);color:var(--accent-ink)}
 
 </style>
@@ -389,7 +392,7 @@ div.rec.ro{cursor:default;pointer-events:none}
 </div>
 <div id="layer"></div>
 <div id="toast" class="toast" hidden></div>
-<button id="rest" class="rest" data-act="rest-skip" hidden aria-label="Rest timer"></button>
+<div id="rest" class="rest" hidden><button data-act="rest-skip" id="rest-t" aria-label="Dismiss rest timer"></button><button data-act="rest-add" aria-label="Add 30 seconds">+30s</button></div>
 <script>
 (function(){
 'use strict';
@@ -1314,7 +1317,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v7.18';
+const APP_V='v7.19';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1785,8 +1788,7 @@ function vLog(){
   wo.exercises.forEach(function(e){const n=setsDone(dl,e.ex.id),rows=Math.max(e.sets,n);tot+=rows;got+=Math.min(n,rows);});
   const pct=tot?Math.round(100*got/tot):0;
   h+='<div class="logprog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'"><div class="lp-bar"><i style="width:'+pct+'%"></i></div><b>'+pct+'%</b></div>';
-  const pu=getPreset(c,r.type),pl=pu&&pu.url?'<a class="btn sm soft" href="'+esc(pu.url)+'" target="_blank" rel="noopener">Link</a>':'';
-  h+='<div class="logwo"><h3>'+esc(presetName(c,r.type))+'</h3>'+pl+'</div>';
+  h+='<div class="logwo"><h3>'+esc(presetName(c,r.type))+'</h3></div>';
   const anyOpen=wo.exercises.some(function(e){return ox[who+e.ex.id];});
   let first=true;
   wo.exercises.forEach(function(e){
@@ -1797,7 +1799,7 @@ function vLog(){
   const exm2=exMap(c),extra=[];
   dl.entries.forEach(function(e){if(!planned[e.ex]&&exm2[e.ex]&&extra.indexOf(e.ex)<0)extra.push(e.ex);});
   extra.forEach(function(id){const ex=exm2[id],rr=repRange(c,who,ex,0),n=setsDone(dl,id);h+=exBlock(c,who,ex,{lo:rr[0],hi:rr[1]},dl,ox,ox[who+id],n+1,true);});
-  h+='<button class="btn block" data-act="finish">Finish workout</button>';
+  h+='<button class="btn block" data-act="finish" style="margin-bottom:64px">Finish workout</button>';
   return h+'</div>';
 }
 
@@ -2566,6 +2568,7 @@ const ACT={
     cleanLog(who,iso);changed();render(true);
   },
   'rest-skip':function(){restEnd=0;restTick();},
+  'rest-add':function(){restEnd=(Date.now()>restEnd?Date.now():restEnd)+30000;restDone=0;restTick();},
   finish:function(){
     const who=S.who,iso=today(),d=dayLog(who,iso,false);
     if(!d||!d.entries.length){toast('Tick at least one set');return;}
@@ -2845,10 +2848,10 @@ function restTick(){
   const el=document.getElementById('rest');if(!el)return;
   if(!restEnd||S.tab!=='log'){el.hidden=true;return;}
   const left=Math.ceil((restEnd-Date.now())/1000);
-  if(left>0){el.hidden=false;el.classList.remove('go');el.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');return;}
+  if(left>0){el.hidden=false;el.classList.remove('go');$('#rest-t').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');return;}
   if(!restDone){restDone=Date.now();restBeep();try{navigator.vibrate&&navigator.vibrate([120,80,120]);}catch(_){}}
   if(Date.now()-restDone>8000){restEnd=0;el.hidden=true;return;}
-  el.hidden=false;el.classList.add('go');el.textContent='Go';
+  el.hidden=false;el.classList.add('go');$('#rest-t').textContent='Go';
 }
 setInterval(restTick,500);
 let wakeLk=null;
