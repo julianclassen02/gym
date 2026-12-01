@@ -901,7 +901,7 @@ const SPLITS={
   1:{name:'Full body',seq:['fullA']},
   2:{name:'Full body ×2',seq:['fullA','fullB']},
   3:{name:'Full body ×3',seq:['fullA','fullB','fullC']},
-  4:{name:'Upper / lower',seq:['upper','lower','upper','lower']},
+  4:{name:'Full body ×4',seq:['fullA','fullB','fullC','fullA']},
   5:{name:'Push, pull, legs + upper / lower',seq:['push','pull','legs','upper','lower']},
   6:{name:'Push, pull, legs + upper / lower + arms',seq:['push','pull','legs','upper','lower','accessory']}
 };
@@ -974,7 +974,7 @@ function planPerson(S,ctx,who,days,av,mut,partner){
   const prof=ctx.profiles[who];
   const recs=days.map(function(d,i){return {who:who,iso:d,i:i,kind:'rest',type:null,hard:false,together:false,why:[],blocked:av[i].blocked.slice(),
     free:av[i].free,state:av[i].state,label:av[i].label,mins:0,from:null,to:null};});
-  const gymN=clamp(+prof.gymN||2,2,3),runN=clamp(prof.runN==null?1:+prof.runN,0,1);
+  const gymN=clamp(+prof.gymN||2,2,4),runN=clamp(prof.runN==null?1:+prof.runN,0,1);
   // gym days: a full free hour and no reason to go easy
   const cand=[];
   days.forEach(function(d,i){const a=av[i];if(!a.blocked.length&&a.cap>=MIN_GYM)cand.push({i:i,cap:a.cap});});
@@ -1196,14 +1196,16 @@ const SPCACHE={};
 function setPlan(ctx,who){
   const prof=S.profiles&&S.profiles[who],t=prof&&prof.targets;if(!t)return null;
   const exm=exMap(ctx),slots=[],vol={};
-  const key=who+'|'+MUSCLES.map(function(m){return t[m[0]];}).join(',')+'|'+DEF_PRESETS.map(function(id){const pr=getPreset(ctx,id);return pr?pr.exercises.map(function(e){return e.ex+e.sets;}).join(''):'';}).join('/');
+  const key=who+'|'+(+prof.gymN||2)+'|'+MUSCLES.map(function(m){return t[m[0]];}).join(',')+'|'+DEF_PRESETS.map(function(id){const pr=getPreset(ctx,id);return pr?pr.exercises.map(function(e){return e.ex+e.sets;}).join(''):'';}).join('/');
   if(SPCACHE.k===key)return SPCACHE.v;
   const credit=function(x,n,sign){(x.pri||[]).forEach(function(m){vol[m]=(vol[m]||0)+sign*n;});(x.sec||[]).forEach(function(m){vol[m]=(vol[m]||0)+sign*n*.5;});};
+  const nSess=clamp(+prof.gymN||2,2,4),cnt={};
+  (SPLITS[nSess].seq).forEach(function(id){cnt[id]=(cnt[id]||0)+1;});
   DEF_PRESETS.forEach(function(id){
-    const pr=getPreset(ctx,id);if(!pr)return;
+    const pr=getPreset(ctx,id),k=cnt[id]||0;if(!pr||!k)return;
     pr.exercises.forEach(function(pe,i){
-      const x=exm[pe.ex];if(!x)return;const n=+pe.sets||3;credit(x,n,1);
-      if(scalable(x))slots.push({id:id,i:i,x:x,base:n,n:n,lo:Math.min(2,n),hi:Math.max(5,n)});
+      const x=exm[pe.ex];if(!x)return;const n=+pe.sets||3;credit(x,n*k,1);
+      if(scalable(x))slots.push({id:id,i:i,x:x,k:k,base:n,n:n,lo:Math.min(2,n),hi:Math.max(5,n)});
     });
   });
   const err=function(){let e=0;MUSCLES.forEach(function(m){const d=(vol[m[0]]||0)-(t[m[0]]||0);e+=d*d;});slots.forEach(function(s){e+=.15*(s.n-s.base)*(s.n-s.base);});return e;};
@@ -1213,9 +1215,9 @@ function setPlan(ctx,who){
     slots.forEach(function(s){
       [1,-1].forEach(function(d){
         const nn=s.n+d;if(nn<s.lo||nn>s.hi)return;
-        credit(s.x,s.n,-1);credit(s.x,nn,1);const prev=s.n;s.n=nn;
+        credit(s.x,s.n*s.k,-1);credit(s.x,nn*s.k,1);const prev=s.n;s.n=nn;
         const e=err();
-        if(e<cur-1e-9){cur=e;moved=true;}else{credit(s.x,nn,-1);credit(s.x,prev,1);s.n=prev;}
+        if(e<cur-1e-9){cur=e;moved=true;}else{credit(s.x,nn*s.k,-1);credit(s.x,prev*s.k,1);s.n=prev;}
       });
     });
   }
@@ -1391,7 +1393,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v7.42';
+const APP_V='v7.43';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -2130,7 +2132,7 @@ function pushOn(){return lsGet('gym-push')==='1'&&('Notification' in window)&&No
 function settingsBody(){
   const w=me(),p=S.profiles[w],hl=syHealth();
   let h='<details class="dd"><summary><span>Edit profile</span></summary><div class="ddb">';
-  h+=stepRow('Gym sessions a week',w,'gymN',2,3,p.gymN);
+  h+=stepRow('Gym sessions a week',w,'gymN',2,4,p.gymN);
   h+=stepRow('Easy run a week',w,'runN',0,1,p.runN);
   h+='<details class="sub"><summary class="srow"><span>Weekly set guidelines</span></summary>'+MUSCLES.map(function(m){return '<div class="srow"><span>'+m[1]+'</span><span class="stepper"><button data-act="tstep" data-who="'+w+'" data-m="'+m[0]+'" data-d="-1" aria-label="Fewer">−</button><b>'+p.targets[m[0]]+'</b><button data-act="tstep" data-who="'+w+'" data-m="'+m[0]+'" data-d="1" aria-label="More">+</button></span></div>';}).join('')+'</details>';
   h+='</div></details>';
