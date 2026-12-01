@@ -1289,7 +1289,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.16';
+const APP_V='v8.17';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -1724,7 +1724,7 @@ function profSummary(who){
 
 const TITLES={week:['Schedule'],log:['Log'],workouts:['Workouts'],progress:['Progress']};
 function gearBtn(){const w=me();return '<button class="icon-btn ring" data-act="settings" aria-label="Settings" style="font-family:var(--font-display);font-weight:700;font-size:19px;color:var(--'+who2cls(w)+');background:var(--'+who2cls(w)+'-soft);border-color:transparent">'+PN[w][0]+'</button>';}
-function theme(){return lsGet('gym-theme')||(SY.token&&me()&&who2cls(me())==='v'?'pink':'green');}
+function theme(){if(SY.token&&me()==='julian')return 'green';if(SY.token&&me()==='viv')return 'pink';return lsGet('gym-theme')||(SY.token&&me()&&who2cls(me())==='v'?'pink':'green');}
 function setupGear(){return '<button class="icon-btn ring" data-act="setup-theme" aria-label="Settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>';}
 function themeSeg(){return seg('theme',[['green','Green'],['pink','Pink']],theme(),'roomy','theme-set');}
 function render(keep){syncBw();sweepFinished();
@@ -2204,7 +2204,7 @@ function settingsBody(){
   if(PEOPLE.length>1)h+='<div class="srow"><span>Switch user</span>'+seg('me',PEOPLE.map(function(x){return [x,PN[x]];}),me(),'roomy','segme')+'</div>';
   if(PEOPLE.length>1)h+='<div class="srow"><span>Household code</span>'+(OB.showHC?'<span data-act="acct-copy" role="button" tabindex="0">'+esc(SY.acct.code)+'</span>':'')+'<button class="btn sm soft" data-act="hc-toggle">'+(OB.showHC?'Hide':'Show')+'</button></div>';
   h+='</div>';
-  h+='<div class="sect rows"><div class="srow"><span>Colour</span>'+themeSeg()+'</div></div>';
+  if(w!=='julian'&&w!=='viv')h+='<div class="sect rows"><div class="srow"><span>Colour</span>'+themeSeg()+'</div></div>';
   h+='<button class="btn block soft" data-act="acct-out">Sign out</button>';
   h+='<p class="small muted" style="text-align:center">App version '+APP_V+'</p>';
   return '<div class="stack">'+h+'</div>';
