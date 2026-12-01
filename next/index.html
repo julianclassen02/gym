@@ -1287,7 +1287,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.3';
+const APP_V='v8.4';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -1409,13 +1409,18 @@ async function api(op,body){
   if(!r.ok){const e=new Error(j.error||('http_'+r.status));e.code=j.error||('http_'+r.status);e.status=r.status;throw e;}
   return j;
 }
-function me(){return (SY.acct&&SY.acct.slot)||S.me||PEOPLE[0]||null;}
+function isPair(w){return w==='julian'||w==='viv';}
+function me(){
+  const own=(SY.acct&&SY.acct.slot)||S.me||PEOPLE[0]||null;
+  if(S.act&&isPair(own)&&isPair(S.act)&&PEOPLE.indexOf(S.act)>=0)return S.act;
+  return own;
+}
 function setAcct(a){
   SY.acct={slot:a.slot,code:a.code,members:a.members||[],user:a.user||{}};
   setPeople(SY.acct.members);
   const mine=SY.acct.members.find(function(m){return m.slot===SY.acct.slot;});
   if(mine&&mine.name)PN[SY.acct.slot]=mine.name;
-  S.me=SY.acct.slot;if(!S.who||PEOPLE.indexOf(S.who)<0)S.who=S.me;
+  S.me=SY.acct.slot;S.act=isPair(S.me)?(lsGet('gym-act')||null):null;if(!S.who||PEOPLE.indexOf(S.who)<0)S.who=me();
   ensurePeople();
   lsSet('gym-sess',JSON.stringify({token:SY.token,acct:SY.acct}));
 }
@@ -1428,12 +1433,12 @@ function sessionStart(res){
   setAcct(res);loadLocal();syTimers();syKick();
 }
 function wipeLocal(){
-  ['gym-data','gym-sync-base','gym-ics','gym-ics-at','gym-push','gym-setup','gym-me'].forEach(lsDel);
+  ['gym-data','gym-sync-base','gym-ics','gym-ics-at','gym-push','gym-setup','gym-me','gym-act'].forEach(lsDel);
   SY.base={};resetState();
 }
 function signedOut(){
   clearTimeout(SY.timer);
-  SY.token=null;SY.acct=null;lsDel('gym-sess');
+  SY.token=null;SY.acct=null;S.act=null;lsDel('gym-sess');
   wipeLocal();lsDel('gym-user');setPeople([]);
 }
 function syH(v){const t=JSON.stringify(v);let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return t.length+':'+h;}
@@ -2187,9 +2192,10 @@ function settingsBody(){
   h+='</div></details>';
   h+='<div class="sect rows">';
   h+='<div class="srow" data-act="sync-now" role="button" tabindex="0"><span>Sync</span><span class="syline-t '+hl+'"><i></i><span id="sy-status">'+esc(syLabel())+'</span></span></div>';
-  h+='<div class="srow synrow"><input id="ics-link" class="inp" placeholder="Enter calendar link" aria-label="Calendar link" autocapitalize="off" autocorrect="off"><button class="btn sm" data-act="ics-save">Import</button><button class="btn sm soft" data-act="shifts-open">View</button></div>';
+  if(w!=='viv')h+='<div class="srow synrow"><input id="ics-link" class="inp" placeholder="Enter calendar link" aria-label="Calendar link" autocapitalize="off" autocorrect="off"><button class="btn sm" data-act="ics-save">Import</button><button class="btn sm soft" data-act="shifts-open">View</button></div>';
   if(w==='julian'||w==='viv')h+='<div class="srow"><span>Reminders</span><button class="sw" data-act="push-toggle" role="switch" aria-checked="'+pushOn()+'" aria-label="Reminders"></button></div>';
-  h+='<div class="srow synrow"><input id="acct-nm" class="inp" aria-label="Name" value="'+esc(PN[w])+'"><button class="btn sm" data-act="acct-name">Save</button></div>';
+  if(isPair(SY.acct.slot)&&PEOPLE.indexOf('julian')>=0&&PEOPLE.indexOf('viv')>=0)h+='<div class="srow"><span>User</span>'+seg('me',PEOPLE.map(function(x){return [x,PN[x]];}),me(),'roomy','segme')+'</div>';
+  if(w===SY.acct.slot)h+='<div class="srow synrow"><input id="acct-nm" class="inp" aria-label="Name" value="'+esc(PN[w])+'"><button class="btn sm" data-act="acct-name">Save</button></div>';
   if(w==='julian'||w==='viv')h+='<div class="srow" data-act="acct-copy" role="button" tabindex="0"><span>Home code</span><span>'+esc(SY.acct.code)+'</span></div>';
   h+='<div class="srow"><span>'+esc((SY.acct.user&&SY.acct.user.username)||'')+'</span><button class="btn sm soft" data-act="acct-out">Sign out</button></div>';
   h+='</div>';
@@ -2324,6 +2330,7 @@ function patFrom(pat){
   return Object.keys(a).length?{a:a}:null;
 }
 const AUTH_ACT={
+  segme:function(el){S.act=el.dataset.val;lsSet('gym-act',S.act);S.who=me();S.pv=null;render(true);},
   pview:function(el){S.pv=el.dataset.val;render(true);},
   'au-mode':function(el){auRead();AU.mode=el.dataset.val;AU.err='';render();},
   'au-go':async function(){
