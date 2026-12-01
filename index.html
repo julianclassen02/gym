@@ -380,6 +380,11 @@ div.rec.ro{cursor:default;pointer-events:none}
 .rest #rest-t{position:relative;top:1px;font:600 22px/1 var(--font-display,inherit);font-variant-numeric:tabular-nums}
 .rest.go{background:var(--accent);color:var(--accent-ink)}
 
+.mmap{display:flex;justify-content:center;gap:12px;padding:6px 0}
+.mmap svg{width:44%;max-width:170px;height:auto;display:block}
+.mmap .mn{fill:var(--line);fill-opacity:.55}
+.mmap path,.mmap rect,.mmap ellipse{stroke:var(--card);stroke-width:1}
+
 </style>
 </head>
 <body>
@@ -1190,7 +1195,7 @@ const S={
   profiles:{julian:mergeProfile('julian'),viv:mergeProfile('viv')},
   plans:{julian:null,viv:null},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
   logs:{julian:{},viv:{}},weigh:{julian:{},viv:{}},steps:{julian:{},viv:{}},link:{},
-  me:null,tab:'week',filter:'both',who:'julian',weekOff:0,logDate:null,ptab:'cal',pWeekOff:0,pEx:null,
+  me:null,tab:'week',filter:'both',who:'julian',weekOff:0,logDate:null,ptab:'cal',sview:'bars',pWeekOff:0,pEx:null,
   draft:{ex:null,w:'',r:''},
   setupDone:false
 };
@@ -1320,7 +1325,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v7.25';
+const APP_V='v7.26';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1832,6 +1837,41 @@ function barRow(name,actual,target){
   const cls=actual>=target*1.3?'plenty':actual>=target*.7?'':'low';
   return '<div class="bar"><span class="nm">'+esc(name)+'</span><div class="tr"><div class="fl '+cls+'" style="width:'+pct.toFixed(1)+'%"></div><i class="tg" style="left:'+tp.toFixed(1)+'%;margin-left:-1px"></i></div><span class="v"><b>'+r1(actual)+'</b> / '+target+'</span></div>';
 }
+function muscleMap(sets,targets){
+  // regions are drawn for the left half and mirrored; x=50 is the centreline
+  const N='<rect x="45" y="24" width="10" height="9" rx="3" class="mn"/><rect x="31" y="34" width="38" height="76" rx="9" class="mn"/>';
+  const armL='<rect x="13" y="80" width="9" height="30" rx="4.5" class="mn"/><ellipse cx="17.5" cy="115" rx="4.5" ry="6" class="mn"/>';
+  const foot='<ellipse cx="40" cy="216" rx="8" ry="4.5" class="mn"/>';
+  const F={
+    shoulders:'<ellipse cx="25" cy="42" rx="8" ry="9"/>',
+    chest:'<path d="M34 37 L48.5 38 L48.5 58 C41 62 34 58 31.5 52 C30.5 46 32 41 34 37Z"/>',
+    biceps:'<rect x="15" y="53" width="9" height="25" rx="4.5"/>',
+    quads:'<path d="M33 112 L48.5 112 L48 156 C44 160 38 160 35 156 C32 140 31 124 33 112Z"/>',
+    calves:'<rect x="35" y="162" width="11" height="46" rx="5.5"/>'};
+  const B={
+    shoulders:'<ellipse cx="25" cy="42" rx="8" ry="9"/>',
+    back:'<path d="M33 36 L48.5 36 L48.5 90 C41 94 35 86 32 72 C30 58 31 44 33 36Z"/>',
+    triceps:'<rect x="15" y="53" width="9" height="25" rx="4.5"/>',
+    glutes:'<path d="M33 96 L48.5 96 L48.5 120 C42 126 34 123 32 113 C31 106 32 99 33 96Z"/>',
+    hamstrings:'<path d="M33 124 L48.5 124 L48 158 C44 162 38 162 35 158 C32 146 32 134 33 124Z"/>',
+    calves:'<rect x="35" y="162" width="11" height="40" rx="5.5"/>'};
+  function fill(m){
+    const t=targets[m]||1,r=(sets[m]||0)/t;
+    if(r>=1.3)return 'style="fill:var(--good)"';
+    return 'style="fill:var(--accent);fill-opacity:'+(.14+.86*Math.min(1,r)).toFixed(2)+'"';
+  }
+  function half(parts,label,core){
+    let L='',m;
+    for(m in parts)L+=parts[m].replace(/^<(\w+)/,'<$1 '+fill(m));
+    const neutral=N+armL+foot;
+    const head='<ellipse cx="50" cy="14" rx="10" ry="11" class="mn"/>';
+    const mir='<g transform="matrix(-1 0 0 1 100 0)">';
+    const body='<g>'+neutral+'</g>'+mir+neutral+'</g><g>'+L+'</g>'+mir+L+'</g>';
+    return '<svg viewBox="0 0 100 226" role="img" aria-label="'+label+'">'+head+body+(core||'')+'</svg>';
+  }
+  const abs='<rect x="38" y="62" width="24" height="42" rx="8" '+fill('core')+'/>';
+  return '<div class="mmap">'+half(F,'Front',abs)+half(B,'Back','')+'</div>';
+}
 function vProgress(){
   S.who=me();
   const who=S.who,c=CX();
@@ -1842,8 +1882,10 @@ function vProgress(){
 function pSets(who,c){
   const prof=S.profiles[who],ws=addDays(mondayISO(today()),S.pWeekOff*7),res=weekSets(c,who,ws);
   let h='<div class="wknav"><button class="icon-btn" data-act="pwk" data-d="-1" aria-label="Previous week"'+(S.pWeekOff<=wkMin()?' disabled style="opacity:.3"':'')+'>‹</button><button class="wk-mid" data-act="pwk" data-d="0"><b>'+fmtShort(ws)+' – '+fmtShort(addDays(ws,6))+'</b><span>'+(S.pWeekOff===0?'This week':S.pWeekOff===-1?'Last week':S.pWeekOff+' weeks')+'</span></button><button class="icon-btn" data-act="pwk" data-d="1" aria-label="Next week">›</button></div>';
+  h+=seg('sview',[['bars','Bars'],['map','Map']],S.sview,'tight','segv');
   h+='<div class="card">';
-  MUSCLES.forEach(function(m){h+=barRow(m[1],res.sets[m[0]],prof.targets[m[0]]);});
+  if(S.sview==='map')h+=muscleMap(res.sets,prof.targets);
+  else MUSCLES.forEach(function(m){h+=barRow(m[1],res.sets[m[0]],prof.targets[m[0]]);});
   h+='</div>';
   h+='<div class="kpis" style="grid-template-columns:1fr"><div class="kpi"><b>'+(res.gym+res.home)+'</b><span>sets logged this week</span></div></div>';
   return h;
@@ -2766,6 +2808,7 @@ const ACT={
   },
   prange:function(el){S.range=el.dataset.val;render(true);},
   segp:function(el){S.ptab=el.dataset.val;render(true);},
+  segv:function(el){S.sview=el.dataset.val;render(true);},
   segme:function(el){S.me=el.dataset.val;lsSet('gym-me',S.me);S.who=S.me;render(true);},
   segpref:function(el){const p=el.dataset.path.split('.');S.profiles[p[0]][p[1]]=el.dataset.val;changed();render(true);},
   pwk:function(el){const d=+el.dataset.d;S.pWeekOff=d===0?0:Math.max(wkMin(),S.pWeekOff+d);render(true);},
