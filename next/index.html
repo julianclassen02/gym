@@ -1287,7 +1287,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.7';
+const APP_V='v8.8';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -2327,7 +2327,7 @@ function vOnboard(){
     if(OB.err)h+='<div class="small" style="color:var(--bad,#b3402f);text-align:center">'+esc(OB.err)+'</div>';
     return h+'<button class="btn block" data-act="ob-join"'+(OB.busy?' disabled':'')+'>Join</button><button class="btn block soft" data-act="ob-mode" data-val="choose">Back</button></div>';
   }
-  h+='<div class="small muted">Name</div><div class="field"><input class="inp" id="ob-name" aria-label="Name" autocapitalize="words" autocorrect="off" value="'+esc(OB.name)+'"></div>';
+  h+='<div class="field"><input class="inp" id="ob-name" placeholder="Name" aria-label="Name" autocapitalize="words" autocorrect="off" value="'+esc(OB.name)+'"></div>';
   if(PEOPLE.length<2)h+=segBtns('ob-hh',[['solo','Individual'],['pair','Household']],OB.hh);
   h+=segBtns('ob-sex',[['m','Male'],['f','Female'],['o','Other']],OB.sex);
   h+='<div class="field"><input class="inp" id="ob-bw" inputmode="decimal" placeholder="Weight (kg)" aria-label="Weight in kg" value="'+esc(OB.bw)+'"></div>';
