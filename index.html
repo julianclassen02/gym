@@ -390,6 +390,9 @@ div.rec.ro{cursor:default;pointer-events:none}
 
 .kpis.kw .kpi b{font-size:18px;white-space:nowrap}
 
+.kpis.ks{display:flex;gap:8px}
+.kpis.ks .kpi{flex:1 1 auto;white-space:nowrap}
+
 </style>
 </head>
 <body>
@@ -1330,7 +1333,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v7.34';
+const APP_V='v7.35';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1944,12 +1947,12 @@ function pStrength(who,c){
   h+='<div class="chips" data-res="1" hidden>'+ids.map(function(id){return '<button class="chip" data-act="pex" data-id="'+id+'" data-name="'+esc((exm[id].name+' '+(exm[id].pri||[]).map(function(m){return MNAME[m]||m;}).join(' ')).toLowerCase())+'" aria-pressed="'+(id===sel)+'">'+esc(exm[id].name.replace(/ \(.*\)/,''))+'</button>';}).join('')+'</div>';
   h+='<div class="card stack"><div class="set-hd"><span><b>'+esc(ex.name)+'</b><span>'+(mode==='e1rm'?'Estimated one-rep max':'Best reps in a set each day')+'</span></span></div>';
   if(ser.length){
-    h+=rangeBar()+lineChart(inRange(ser),{label:ex.name+' trend',fmt:function(v){return String(Math.round(v));}});
+    h+=lineChart(inRange(ser),{label:ex.name+' trend',fmt:function(v){return String(Math.round(v));}})+rangeBar();
     const last=ser[ser.length-1],best=Math.max.apply(null,ser.map(function(p){return p.v;}));
     const cut=addDays(last.iso,-28),older=ser.filter(function(p){return p.iso<=cut;});
     const base=older.length?older[older.length-1].v:null,diff=base!=null?last.v-base:null;
     const u=mode==='e1rm'?' kg':'';
-    h+='<div class="kpis"><div class="kpi"><b'+(act?'':' class="est"')+'>'+r1(last.v)+u+'</b><span>latest</span></div><div class="kpi"><b'+(act?'':' class="est"')+'>'+r1(best)+u+'</b><span>best</span></div><div class="kpi"><b>'+(diff==null?'–':(diff>0?'+':'')+r1(diff)+u)+'</b><span>vs 4 weeks ago</span></div></div>';
+    h+='<div class="kpis ks"><div class="kpi"><b'+(act?'':' class="est"')+'>'+r1(last.v)+u+'</b><span>latest</span></div><div class="kpi"><b'+(act?'':' class="est"')+'>'+r1(best)+u+'</b><span>best</span></div><div class="kpi"><b>'+(diff==null?'–':(diff>0?'+':'')+r1(diff)+u)+'</b><span>vs 4 weeks ago</span></div></div>';
   }else h+='<p class="muted">Log a set to start the trend.</p>';
   h+='</div>';
   return h;
