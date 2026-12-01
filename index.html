@@ -374,8 +374,8 @@ div.rec.ro{cursor:default;pointer-events:none}
 .rest{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 84px);transform:translateX(-50%);z-index:15;display:flex;align-items:stretch;border-radius:99px;overflow:hidden;background:var(--ink);color:var(--paper);box-shadow:0 6px 18px rgba(0,0,0,.22)}
 .rest[hidden]{display:none}
 .rest button{border:0;background:transparent;color:inherit;height:56px;padding:0 20px;font:600 16px/1 inherit}
-.rest .rx{font-size:26px;font-weight:400;padding:0 18px 0 22px}
-.rest .ra{border-left:1px solid rgba(255,255,255,.2);padding:0 22px 0 20px}
+.rest .rx{font-size:26px;font-weight:400;padding:0 20px}
+.rest .ra{border-left:1px solid rgba(255,255,255,.2);padding:0 21px}
 .rest .rm{display:flex;align-items:center;justify-content:center;min-width:84px;padding:0 6px}
 .rest #rest-t{font:600 22px/1 var(--font-display,inherit);font-variant-numeric:tabular-nums}
 .rest.go{background:var(--accent);color:var(--accent-ink)}
@@ -1320,7 +1320,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v7.22';
+const APP_V='v7.23';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
