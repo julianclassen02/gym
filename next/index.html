@@ -1289,7 +1289,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.17';
+const APP_V='v8.18';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -1733,7 +1733,7 @@ function render(keep){syncBw();sweepFinished();
   const view=$('#view'),tabs=$('.tabs');
   const st=keep?view.scrollTop:0;
   if(!SY.token||!me()||!S.profiles[me()]||(!S.profiles[me()].cal&&me()!=='julian'&&me()!=='viv')){
-    tabs.classList.add('hide');$('#ttl').textContent='Gym';$('#sub').textContent='';$('#topact').innerHTML=setupGear();
+    tabs.classList.add('hide');$('#ttl').textContent='Gym';$('#sub').textContent='';$('#topact').innerHTML='';
     view.innerHTML=(SY.token?vOnboard():vAuth())+verTag();view.scrollTop=0;return;
   }
   tabs.classList.remove('hide');
