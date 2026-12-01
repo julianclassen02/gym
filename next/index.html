@@ -1287,7 +1287,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.1';
+const APP_V='v8.2';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -2272,7 +2272,7 @@ function patInit(){
 const AU={mode:'in',user:'',pw:'',claim:'new',code:'',invite:'',err:'',busy:false};
 const OB={name:'',sex:'',bw:'',goal:'',gym:3,run:1,shifts:'none',link:'',pat:{},err:'',busy:false};
 const DOWS=[['1','Mon'],['2','Tue'],['3','Wed'],['4','Thu'],['5','Fri'],['6','Sat'],['0','Sun']];
-const AU_ERR={bad_username:'Username: 3–20 letters or numbers',bad_password:'Password needs at least 8 characters',username_taken:'That username is taken',
+const AU_ERR={bad_username:'Name: 3–20 letters or numbers, no spaces',bad_password:'Password needs at least 8 characters',username_taken:'That username is taken',
   bad_invite:'That invite code isn’t valid',home_full:'That home is full',bad_login:'Username or password is wrong',too_many_attempts:'Too many tries, wait a few minutes',
   no_such_household:'Old app code not found',already_migrated:'That person’s data was already moved',slot_taken:'That person’s data was already moved',
   account_not_empty:'Can’t join once data exists',busy:'Busy, try again shortly'};
@@ -2283,7 +2283,7 @@ function auRead(){
 }
 function obRead(){
   const g=function(id){const el=document.getElementById(id);return el?el.value:null;};
-  ['name','bw','goal','link'].forEach(function(k){const v=g('ob-'+k);if(v!==null)OB[k]=v;});
+  ['bw','goal','link'].forEach(function(k){const v=g('ob-'+k);if(v!==null)OB[k]=v;});
   DOWS.forEach(function(d){['s','e'].forEach(function(k){const v=g('ob-'+d[0]+k);if(v!==null){OB.pat[d[0]]=OB.pat[d[0]]||{};OB.pat[d[0]][k]=v;}});});
 }
 function segBtns(act,opts,cur){
@@ -2292,27 +2292,21 @@ function segBtns(act,opts,cur){
 function vAuth(){
   const up=AU.mode==='up';
   let h='<div class="welcome">';
-  h+='<div class="field"><input class="inp" id="au-user" placeholder="Username" aria-label="Username" autocapitalize="off" autocorrect="off" autocomplete="username" value="'+esc(AU.user)+'"></div>';
+  h+=segBtns('au-mode',[['up','New user'],['in','Sign in']],AU.mode);
+  h+='<div class="field"><input class="inp" id="au-user" placeholder="'+(up?'Name':'Username')+'" aria-label="'+(up?'Name':'Username')+'" autocapitalize="'+(up?'words':'off')+'" autocorrect="off" autocomplete="username" value="'+esc(AU.user)+'"></div>';
   h+='<div class="field"><input class="inp" id="au-pw" type="password" placeholder="Password" aria-label="Password" autocomplete="'+(up?'new-password':'current-password')+'" value="'+esc(AU.pw)+'"></div>';
-  if(up){
-    h+=segBtns('au-claim',[['new','New'],['julian','Julian'],['viv','Viv']],AU.claim);
-    if(AU.claim!=='new')h+='<div class="field"><input class="inp" id="au-code" placeholder="Old app code" aria-label="Old app code" autocapitalize="off" autocorrect="off" value="'+esc(AU.code)+'"></div>';
-    else h+='<div class="field"><input class="inp" id="au-invite" placeholder="Invite code (optional)" aria-label="Invite code" autocapitalize="characters" autocorrect="off" value="'+esc(AU.invite)+'"></div>';
-  }
   if(AU.err)h+='<div class="small" style="color:var(--bad,#b3402f);text-align:center">'+esc(AU.err)+'</div>';
-  h+='<button class="btn block" data-act="au-go"'+(AU.busy?' disabled':'')+'>'+(up?'Create account':'Sign in')+'</button>';
-  h+='<button class="btn block soft" data-act="au-mode">'+(up?'I have an account':'Create account')+'</button></div>';
+  h+='<button class="btn block" data-act="au-go"'+(AU.busy?' disabled':'')+'>'+(up?'Continue':'Sign in')+'</button></div>';
   return h;
 }
 function vOnboard(){
   let h='<div class="welcome">';
-  h+='<div class="field"><input class="inp" id="ob-name" placeholder="Name" aria-label="Name" value="'+esc(OB.name)+'"></div>';
   h+=segBtns('ob-sex',[['m','Male'],['f','Female'],['o','Other']],OB.sex);
   h+='<div class="field"><input class="inp" id="ob-bw" inputmode="decimal" placeholder="Weight (kg)" aria-label="Weight in kg" value="'+esc(OB.bw)+'"></div>';
   h+='<div class="field"><input class="inp" id="ob-goal" inputmode="decimal" placeholder="Target weight (kg)" aria-label="Target weight in kg" value="'+esc(OB.goal)+'"></div>';
   h+='<div class="small muted">Gym sessions a week</div>'+segBtns('ob-gym',[[2,'2'],[3,'3'],[4,'4']],OB.gym);
   h+='<div class="small muted">Cardio a week</div>'+segBtns('ob-run',[[0,'0'],[1,'1'],[2,'2']],OB.run);
-  h+='<div class="small muted">Shifts</div>'+segBtns('ob-shifts',[['none','None'],['link','Calendar link'],['pat','Weekly pattern']],OB.shifts);
+  h+='<div class="small muted">Import shifts</div>'+segBtns('ob-shifts',[['none','None'],['link','Calendar link'],['pat','Weekly pattern']],OB.shifts);
   if(OB.shifts==='link')h+='<div class="field"><input class="inp" id="ob-link" placeholder="Calendar link" aria-label="Calendar link" autocapitalize="off" autocorrect="off" value="'+esc(OB.link)+'"></div>';
   if(OB.shifts==='pat')h+=patRows('ob-',OB.pat);
   if(OB.err)h+='<div class="small" style="color:var(--bad,#b3402f);text-align:center">'+esc(OB.err)+'</div>';
@@ -2328,19 +2322,27 @@ function patFrom(pat){
   return Object.keys(a).length?{a:a}:null;
 }
 const AUTH_ACT={
-  'au-mode':function(){auRead();AU.mode=AU.mode==='up'?'in':'up';AU.err='';render();},
-  'au-claim':function(el){auRead();AU.claim=el.dataset.val;AU.err='';render();},
+  'au-mode':function(el){auRead();AU.mode=el.dataset.val;AU.err='';render();},
   'au-go':async function(){
     auRead();if(AU.busy)return;
-    const up=AU.mode==='up';
+    const up=AU.mode==='up',nm=AU.user.trim(),key=nm.toLowerCase();
     AU.busy=true;AU.err='';render();
     try{
       let res;
       if(up){
-        res=await api('signup',{username:AU.user.trim(),password:AU.pw,invite:AU.claim==='new'?AU.invite:''});
-        SY.token=res.token;
-        if(AU.claim!=='new'){await api('claim',{code:AU.code,who:AU.claim});res=Object.assign({token:res.token},await api('me'));}
-      }else res=await api('login',{username:AU.user.trim(),password:AU.pw});
+        res=await api('signup',{username:nm.replace(/\s+/g,''),name:nm,password:AU.pw});
+      }else{
+        try{res=await api('login',{username:key,password:AU.pw});}
+        catch(e){
+          // first sign-in for Julian or Viv: moves their data over from the old app
+          if(e.code==='bad_login'&&(key==='julian'||key==='viv')&&AU.pw==='mayhem123'){
+            res=await api('signup',{username:key,name:key==='julian'?'Julian':'Viv',password:AU.pw});
+            SY.token=res.token;
+            await api('claim',{code:'mayhem123',who:key});
+            res=Object.assign({token:res.token},await api('me'));
+          }else throw e;
+        }
+      }
       AU.pw='';AU.busy=false;
       sessionStart(res);
       await syRun();
@@ -2354,15 +2356,10 @@ const AUTH_ACT={
   'ob-done':async function(){
     obRead();if(OB.busy)return;
     const w=me(),bw=num(OB.bw),goal=num(OB.goal);
-    if(!OB.name.trim()){OB.err='Enter your name';render();return;}
     if(!OB.sex){OB.err='Choose one';render();return;}
     if(!(bw>25&&bw<250)){OB.err='Enter your weight in kg';render();return;}
     if(!(goal>25&&goal<250)){OB.err='Enter your target weight in kg';render();return;}
     OB.busy=true;OB.err='';render();
-    try{
-      const v=await api('rename',{name:OB.name.trim()});
-      setAcct(Object.assign({},v));
-    }catch(e){OB.busy=false;OB.err=auErr(e);render();return;}
     const p=S.profiles[w];
     p.bw=bw;p.goal=goal;p.sex=OB.sex;p.gymN=OB.gym;p.runN=OB.run;p.cal=true;p.calAt=today();
     p.pace5k=OB.sex==='f'?1800:OB.sex==='m'?1500:1620;
