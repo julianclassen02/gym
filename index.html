@@ -1389,7 +1389,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v7.45';
+const APP_V='v7.46';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1625,11 +1625,11 @@ async function icsFetch(url){
   return j.text;
 }
 function icsApply(text){
-  const items=parseICS(text),from=addDays(todayISO(),-7),seen={};
+  const items=parseICS(text),seen={};
   let n=0;
   items.forEach(function(it){seen[it.date]=true;});
   items.forEach(function(it){
-    if(it.date<from||/^\s*birthday\s*$/i.test(it.title))return;
+    if(/^\s*birthday\s*$/i.test(it.title))return;
     const sh=S.shifts[it.date]||{},ex=sh.julian;
     if(ex&&ex.edited)return;
     const off=/^\s*standby\s*$/i.test(it.title)||/holiday/i.test(it.title);
