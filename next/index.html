@@ -731,7 +731,9 @@ function e1rm(w,r){w=+w;r=+r||1;if(!(w>0))return 0;return r<=1?w:w*(1+Math.min(r
 function sexOf(prof){const x=prof&&prof.sex;return x==='m'||x==='f'||x==='o'?x:(prof&&prof.who==='viv'?'f':'m');}
 function noviceMax(prof,ref){
   const sx=sexOf(prof),nv=NOVICE[sx]||RATIO;
-  return ((prof&&prof.bw)||(sx==='f'?56:sx==='o'?62:68))*(nv[ref]||.5);
+  let bw=(prof&&prof.bw)||(sx==='f'?56:sx==='o'?62:68);
+  if(prof&&prof.who!=='julian'&&prof.who!=='viv'&&+prof.goal>25&&prof.bw)bw=(bw+(+prof.goal))/2;
+  return bw*(nv[ref]||.5);
 }
 function maxOf(prof,ref,ctx,who){
   if(ctx&&who){
@@ -1287,7 +1289,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.13';
+const APP_V='v8.14';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -1789,7 +1791,7 @@ function dayCard(d,c){
   const iso=d.iso,t=today(),dt=parseISO(iso);
   const pl='';
   let h='<div class="card day'+(iso===t?' today':iso<t?' past':'')+'"><div class="day-head"><b>'+DAYL[dt.getUTCDay()]+'</b><span class="dd8">'+dt.getUTCDate()+' '+MONN[dt.getUTCMonth()]+'</span>'+pl+'</div>';
-  h+='<div class="people">'+PEOPLE.map(function(w){return shiftTile(d.av[w],w,iso);}).join('')+'</div>';
+  h+='<div class="people" style="grid-template-columns:repeat('+PEOPLE.length+',1fr)">'+PEOPLE.map(function(w){return shiftTile(d.av[w],w,iso);}).join('')+'</div>';
   PEOPLE.forEach(function(w){
     if(S.filter!=='both'&&S.filter!==w)return;
     const r=d[w],x=recText(r,c,w),quiet=(r.kind==='rest'||r.kind==='away'||r.kind==='light');
@@ -2197,7 +2199,7 @@ function settingsBody(){
   if(w==='julian'||w==='viv')h+='<div class="srow"><span>Reminders</span><button class="sw" data-act="push-toggle" role="switch" aria-checked="'+pushOn()+'" aria-label="Reminders"></button></div>';
   if(PEOPLE.length>1)h+='<div class="srow"><span>User</span>'+seg('me',PEOPLE.map(function(x){return [x,PN[x]];}),me(),'roomy','segme')+'</div>';
   if(w===SY.acct.slot)h+='<div class="srow synrow"><input id="acct-nm" class="inp" aria-label="Name" value="'+esc(PN[w])+'"><button class="btn sm" data-act="acct-name">Save</button></div>';
-  if(PEOPLE.length>1||p.hh)h+='<div class="srow" data-act="acct-copy" role="button" tabindex="0"><span>Home code</span><span>'+esc(SY.acct.code)+'</span></div>';
+  if(PEOPLE.length>1)h+='<div class="srow"><span>Household code</span>'+(OB.showHC?'<span data-act="acct-copy" role="button" tabindex="0">'+esc(SY.acct.code)+'</span>':'')+'<button class="btn sm soft" data-act="hc-toggle">'+(OB.showHC?'Hide':'Show')+'</button></div>';
   h+='<div class="srow"><span>Username: '+esc((SY.acct.user&&SY.acct.user.username)||'')+'</span><button class="btn sm soft" data-act="acct-out">Sign out</button></div>';
   h+='</div>';
   if(w!=='julian'&&w!=='viv')h+='<details class="dd"><summary><span>Edit schedule</span></summary><div class="ddb">'+patRows('ob-',OB.pat)+'<button class="btn sm" data-act="pat-save">Save</button></div></details>';
@@ -2417,6 +2419,7 @@ const AUTH_ACT={
     try{await api('logout');}catch(e){}
     signedOut();AU.page='home';closeAllSheets();render();
   },
+  'hc-toggle':function(){OB.showHC=!OB.showHC;render(true);},
   'acct-copy':function(){copyText(SY.acct.code).then(function(){toast('Code copied');});},
   'acct-name':async function(){
     const el=document.getElementById('acct-nm'),n=el?el.value.trim():'';if(!n)return;
