@@ -376,8 +376,7 @@ div.rec.ro{cursor:default;pointer-events:none}
 .rest button{border:0;background:transparent;color:inherit;height:56px;padding:0 20px;font:600 16px/1 inherit}
 .rest .rx{font-size:26px;font-weight:400;padding:0 18px 0 22px}
 .rest .ra{border-left:1px solid rgba(255,255,255,.2);padding:0 22px 0 20px}
-.rest .rm{display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:76px;padding:0 6px}
-.rest .rl{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;opacity:.65}
+.rest .rm{display:flex;align-items:center;justify-content:center;min-width:84px;padding:0 6px}
 .rest #rest-t{font:600 22px/1 var(--font-display,inherit);font-variant-numeric:tabular-nums}
 .rest.go{background:var(--accent);color:var(--accent-ink)}
 
@@ -396,7 +395,7 @@ div.rec.ro{cursor:default;pointer-events:none}
 </div>
 <div id="layer"></div>
 <div id="toast" class="toast" hidden></div>
-<div id="rest" class="rest" hidden><button class="rx" data-act="rest-skip" aria-label="Dismiss rest timer">×</button><div class="rm"><span class="rl">Rest</span><span id="rest-t"></span></div><button class="ra" data-act="rest-add" aria-label="Add 30 seconds">+30s</button></div>
+<div id="rest" class="rest" hidden><button class="rx" data-act="rest-skip" aria-label="Dismiss rest timer">×</button><div class="rm"><span id="rest-t"></span></div><button class="ra" data-act="rest-add" aria-label="Add 30 seconds">+30s</button></div>
 <script>
 (function(){
 'use strict';
@@ -1321,7 +1320,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v7.21';
+const APP_V='v7.22';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
