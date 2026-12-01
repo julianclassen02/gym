@@ -374,7 +374,7 @@ div.rec.ro{cursor:default;pointer-events:none}
 .rest{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 84px);transform:translateX(-50%);z-index:15;display:flex;align-items:stretch;border-radius:99px;overflow:hidden;background:var(--ink);color:var(--paper);box-shadow:0 6px 18px rgba(0,0,0,.22)}
 .rest[hidden]{display:none}
 .rest button{border:0;background:transparent;color:inherit;height:56px;padding:0 20px;font:600 16px/1 inherit}
-.rest .rx{font-size:26px;font-weight:400;padding:0 20px}
+.rest .rx{padding:0 20px;display:flex;align-items:center}
 .rest .ra{border-left:1px solid rgba(255,255,255,.2);padding:0 21px}
 .rest .rm{display:flex;align-items:center;justify-content:center;min-width:84px;padding:0 6px}
 .rest #rest-t{position:relative;top:1px;font:600 22px/1 var(--font-display,inherit);font-variant-numeric:tabular-nums}
@@ -395,7 +395,7 @@ div.rec.ro{cursor:default;pointer-events:none}
 </div>
 <div id="layer"></div>
 <div id="toast" class="toast" hidden></div>
-<div id="rest" class="rest" hidden><button class="rx" data-act="rest-skip" aria-label="Dismiss rest timer">×</button><div class="rm"><span id="rest-t"></span></div><button class="ra" data-act="rest-add" aria-label="Add 30 seconds">+30s</button></div>
+<div id="rest" class="rest" hidden><button class="rx" data-act="rest-skip" aria-label="Dismiss rest timer"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="display:block;margin:auto"><path d="M2 2l12 12M14 2L2 14"/></svg></button><div class="rm"><span id="rest-t"></span></div><button class="ra" data-act="rest-add" aria-label="Add 30 seconds">+30s</button></div>
 <script>
 (function(){
 'use strict';
@@ -1320,7 +1320,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v7.24';
+const APP_V='v7.25';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
