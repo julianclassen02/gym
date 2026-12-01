@@ -371,13 +371,14 @@ html.rotr body{transform:translateX(var(--sw)) rotate(90deg)}
 .sheet.pop{overflow:hidden}
 .sheet.pop .btn{white-space:nowrap;padding-left:12px;padding-right:12px}
 div.rec.ro{cursor:default;pointer-events:none}
-.rest{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 84px);transform:translateX(-50%);z-index:15;display:flex;align-items:center;gap:4px;padding:4px;border-radius:99px;background:var(--ink);color:var(--paper);box-shadow:0 6px 18px rgba(0,0,0,.22)}
+.rest{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 84px);transform:translateX(-50%);z-index:15;display:flex;align-items:stretch;border-radius:99px;overflow:hidden;background:var(--ink);color:var(--paper);box-shadow:0 6px 18px rgba(0,0,0,.22)}
 .rest[hidden]{display:none}
-.rest button{border:0;background:transparent;color:inherit;font:600 20px/1 var(--font-display,inherit);font-variant-numeric:tabular-nums;padding:10px 14px;border-radius:99px;min-width:64px}
-.rest .rx{font-size:26px;font-weight:400;min-width:0;width:44px;height:44px;padding:0;background:rgba(255,255,255,.16)}
-.rest .ra{font-size:15px;background:rgba(255,255,255,.16);padding:12px 20px;min-width:0}
-.rest .rl{font-size:13px;font-weight:600;opacity:.7;margin-left:6px}
-.rest #rest-t{font:600 20px/1 var(--font-display,inherit);font-variant-numeric:tabular-nums;min-width:48px;text-align:left;margin-right:6px}
+.rest button{border:0;background:transparent;color:inherit;height:56px;padding:0 20px;font:600 16px/1 inherit}
+.rest .rx{font-size:26px;font-weight:400;padding:0 18px 0 22px}
+.rest .ra{border-left:1px solid rgba(255,255,255,.2);padding:0 22px 0 20px}
+.rest .rm{display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:76px;padding:0 6px}
+.rest .rl{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;opacity:.65}
+.rest #rest-t{font:600 22px/1 var(--font-display,inherit);font-variant-numeric:tabular-nums}
 .rest.go{background:var(--accent);color:var(--accent-ink)}
 
 </style>
@@ -395,7 +396,7 @@ div.rec.ro{cursor:default;pointer-events:none}
 </div>
 <div id="layer"></div>
 <div id="toast" class="toast" hidden></div>
-<div id="rest" class="rest" hidden><button class="rx" data-act="rest-skip" aria-label="Dismiss rest timer">×</button><span class="rl">Rest</span><span id="rest-t"></span><button class="ra" data-act="rest-add" aria-label="Add 30 seconds">+30s</button></div>
+<div id="rest" class="rest" hidden><button class="rx" data-act="rest-skip" aria-label="Dismiss rest timer">×</button><div class="rm"><span class="rl">Rest</span><span id="rest-t"></span></div><button class="ra" data-act="rest-add" aria-label="Add 30 seconds">+30s</button></div>
 <script>
 (function(){
 'use strict';
@@ -1320,7 +1321,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v7.20';
+const APP_V='v7.21';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
