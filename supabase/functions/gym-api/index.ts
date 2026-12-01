@@ -61,7 +61,7 @@ async function ctxOf(userId: string) {
     return { slot: x.slot, name: u ? u.name : "" };
   });
   const me = us.find((y: { id: string }) => y.id === userId);
-  return { slot: m.slot as string, homeId: m.home_id as string, code: home.code as string, members, user: { username: me ? me.username : "", name: me ? me.name : "" } };
+  return { slot: m.slot as string, homeId: m.home_id as string, code: home.code as string, members, user: { username: me ? (String(me.username).startsWith("h:") ? me.name : me.username) : "", name: me ? me.name : "" } };
 }
 async function auth(token: unknown) {
   if (!token || typeof token !== "string") throw new Err("no_session", 401);
@@ -105,40 +105,100 @@ async function fetchIcs(raw: string) {
   throw new Err("too_many_redirects", 502);
 }
 
+function cleanHName(n: unknown) {
+  const s = String(n || "").trim().replace(/\s+/g, " ");
+  if (s.length < 2 || s.length > 24 || s.includes(":")) throw new Err("bad_name");
+  return s;
+}
+async function guardBusy() {
+  const { count } = await sb.from("gym2_users").select("id", { count: "exact", head: true }).gte("created_at", new Date(Date.now() - 3600e3).toISOString());
+  if ((count || 0) > 40) throw new Err("busy", 429);
+}
+async function newUser(username: string, name: string, pw: string) {
+  const salt = hex(rand(16));
+  return await db(sb.from("gym2_users").insert({ username, name, salt, hash: await pbkdf2(pw, salt, ITERS), iters: ITERS }).select("id").single());
+}
+// The old two-person app: the first sign-in as Julian or Viv with the old household code moves that household's data across.
+async function legacyHome(key: string, code: string): Promise<{ id: string } | null> {
+  if (key !== "julian" && key !== "viv") return null;
+  const done = await db(sb.from("gym2_homes").select("id").eq("migrated_from", code).maybeSingle());
+  if (done) return done;
+  const first = await db(sb.from("gym_docs").select("k").eq("household", code).limit(1));
+  if (!first.length) return null;
+  const ins = await sb.from("gym2_homes").insert({ code, kind: "pair", migrated_from: code }).select("id").single();
+  if (ins.error || !ins.data) return await db(sb.from("gym2_homes").select("id").eq("migrated_from", code).maybeSingle());
+  const home = ins.data as { id: string };
+  for (const [slot, name] of [["julian", "Julian"], ["viv", "Viv"]]) {
+    const u = await newUser("h:" + home.id.slice(0, 8) + ":" + slot, name, hex(rand(12)));
+    await db(sb.from("gym2_members").insert({ user_id: u.id, home_id: home.id, slot }));
+  }
+  for (let from = 0; from < 20000; from += 500) {
+    const part = await db(sb.from("gym_docs").select("k,data,updated_at").eq("household", code).order("k").range(from, from + 499));
+    if (part.length) await db(sb.from("gym2_docs").upsert(part.map((r: { k: string; data: unknown; updated_at: string }) => ({ home_id: home.id, k: r.k, data: r.data, updated_at: r.updated_at })), { onConflict: "home_id,k" }));
+    if (part.length < 500) break;
+  }
+  return home;
+}
+
 async function handle(b: Record<string, unknown>) {
   const op = String(b.op || "");
   if (op === "signup") {
     const username = cleanUser(b.username), pw = cleanPass(b.password), name = cleanName(b.name) || username;
-    const { count } = await sb.from("gym2_users").select("id", { count: "exact", head: true }).gte("created_at", new Date(Date.now() - 3600e3).toISOString());
-    if ((count || 0) > 30) throw new Err("busy", 429);
+    await guardBusy();
     const exists = await db(sb.from("gym2_users").select("id").eq("username", username).maybeSingle());
     if (exists) throw new Err("username_taken", 409);
-    let home: { id: string; code: string } | null = null;
-    const invite = String(b.invite || "").trim().toUpperCase();
-    if (invite) {
-      home = await db(sb.from("gym2_homes").select("id,code").eq("code", invite).maybeSingle());
-      if (!home) throw new Err("bad_invite");
-      const n = await db(sb.from("gym2_members").select("user_id").eq("home_id", home.id));
-      if (n.length >= 2) throw new Err("home_full");
-    }
-    const salt = hex(rand(16));
-    const user = await db(sb.from("gym2_users").insert({ username, name, salt, hash: await pbkdf2(pw, salt, ITERS), iters: ITERS }).select("id").single());
-    if (!home) home = await db(sb.from("gym2_homes").insert({ code: newCode() }).select("id,code").single());
-    await db(sb.from("gym2_members").insert({ user_id: user.id, home_id: home!.id, slot: "p" + hex(rand(3)) }));
+    const user = await newUser(username, name, pw);
+    const home = await db(sb.from("gym2_homes").insert({ code: newCode(), kind: "solo" }).select("id,code").single());
+    await db(sb.from("gym2_members").insert({ user_id: user.id, home_id: home.id, slot: "p" + hex(rand(3)) }));
     const token = await newSession(user.id);
     return { token, ...view(await ctxOf(user.id)) };
   }
+  if (op === "signup.house") {
+    const code = cleanPass(b.code), name = cleanHName(b.name), partner = cleanHName(b.partner);
+    if (name.toLowerCase() === partner.toLowerCase()) throw new Err("same_name");
+    await guardBusy();
+    const taken = await db(sb.from("gym2_homes").select("id").eq("code", code).maybeSingle());
+    const legacy = await db(sb.from("gym_docs").select("k").eq("household", code).limit(1));
+    if (taken || legacy.length) throw new Err("code_taken", 409);
+    const home = await db(sb.from("gym2_homes").insert({ code, kind: "pair" }).select("id,code").single());
+    const mk = async (n: string) => {
+      const u = await newUser("h:" + home.id.slice(0, 8) + ":" + n.toLowerCase().replace(/[^a-z0-9]+/g, "-"), n, hex(rand(12)));
+      await db(sb.from("gym2_members").insert({ user_id: u.id, home_id: home.id, slot: "p" + hex(rand(3)) }));
+      return u;
+    };
+    const me = await mk(name);
+    await mk(partner);
+    const token = await newSession(me.id);
+    return { token, ...view(await ctxOf(me.id)) };
+  }
   if (op === "login") {
-    const username = cleanUser(b.username), pw = String(b.password || "");
+    const raw = String(b.username || "").trim().slice(0, 40), key = raw.toLowerCase(), pw = String(b.password || "");
+    if (!key) throw new Err("bad_login", 401);
     const since = new Date(Date.now() - 15 * 60e3).toISOString();
-    const { count } = await sb.from("gym2_attempts").select("username", { count: "exact", head: true }).eq("username", username).gte("at", since);
+    const { count } = await sb.from("gym2_attempts").select("username", { count: "exact", head: true }).eq("username", key).gte("at", since);
     if ((count || 0) >= 8) throw new Err("too_many_attempts", 429);
-    const u = await db(sb.from("gym2_users").select("id,salt,hash,iters").eq("username", username).maybeSingle());
-    const ok = u ? same(await pbkdf2(pw, u.salt, u.iters), u.hash) : (await pbkdf2(pw, "00".repeat(16), ITERS), false);
-    if (!ok) { await sb.from("gym2_attempts").insert({ username }); throw new Err("bad_login", 401); }
-    await sb.from("gym2_attempts").delete().eq("username", username);
-    const token = await newSession(u!.id);
-    return { token, ...view(await ctxOf(u!.id)) };
+    let uid: string | null = null;
+    // 1. an individual account: username + password
+    if (/^[a-z0-9_.-]{3,24}$/.test(key)) {
+      const u = await db(sb.from("gym2_users").select("id,salt,hash,iters").eq("username", key).maybeSingle());
+      const ok = u ? same(await pbkdf2(pw, u.salt, u.iters), u.hash) : (await pbkdf2(pw, "00".repeat(16), ITERS), false);
+      if (ok) uid = u!.id;
+    }
+    // 2. a household member: name + household code
+    if (!uid && pw.length >= 8) {
+      let home = await db(sb.from("gym2_homes").select("id").eq("code", pw).eq("kind", "pair").maybeSingle());
+      if (!home) home = await legacyHome(key, pw);
+      if (home) {
+        const mem = await db(sb.from("gym2_members").select("user_id").eq("home_id", home.id));
+        const us = await db(sb.from("gym2_users").select("id,name").in("id", mem.map((x: { user_id: string }) => x.user_id)));
+        const hit = us.find((x: { name: string }) => String(x.name).trim().toLowerCase() === key);
+        if (hit) uid = hit.id;
+      }
+    }
+    if (!uid) { await sb.from("gym2_attempts").insert({ username: key }); throw new Err("bad_login", 401); }
+    await sb.from("gym2_attempts").delete().eq("username", key);
+    const token = await newSession(uid);
+    return { token, ...view(await ctxOf(uid)) };
   }
   const a = await auth(b.token);
   switch (op) {
@@ -148,7 +208,9 @@ async function handle(b: Record<string, unknown>) {
     }
     case "me": return view(a);
     case "rename": {
-      await db(sb.from("gym2_users").update({ name: cleanName(b.name) || a.user.username }).eq("id", a.userId));
+      const nn = cleanName(b.name) || a.user.username;
+      if (a.members.some((m: { slot: string; name: string }) => m.slot !== a.slot && String(m.name).trim().toLowerCase() === nn.toLowerCase())) throw new Err("same_name");
+      await db(sb.from("gym2_users").update({ name: nn }).eq("id", a.userId));
       return view(await ctxOf(a.userId));
     }
     case "password": {
@@ -180,25 +242,6 @@ async function handle(b: Record<string, unknown>) {
       const keys = Array.isArray(b.keys) ? (b.keys as unknown[]).map(String).slice(0, 300) : [];
       if (keys.length) await db(sb.from("gym2_docs").delete().eq("home_id", a.homeId).in("k", keys));
       return { ok: true };
-    }
-    case "claim": {
-      const who = String(b.who || "");
-      const r = await sb.rpc("gym2_claim", { p_user: a.userId, p_code: String(b.code || "").trim(), p_who: who });
-      if (r.error) { const m = /(bad_who|no_such_household|already_migrated|account_not_empty|slot_taken)/.exec(r.error.message); throw new Err(m ? m[1] : "claim_failed", 400); }
-      return { ...r.data, ...view(await ctxOf(a.userId)) };
-    }
-    case "join": {
-      const code = String(b.code || "").trim().toUpperCase();
-      const home = await db(sb.from("gym2_homes").select("id,code").eq("code", code).maybeSingle());
-      if (!home) throw new Err("bad_invite");
-      if (home.id === a.homeId) throw new Err("already_member");
-      const mine = await db(sb.from("gym2_docs").select("k").eq("home_id", a.homeId).limit(1));
-      if (mine.length) throw new Err("account_not_empty");
-      const n = await db(sb.from("gym2_members").select("user_id").eq("home_id", home.id));
-      if (n.length >= 2) throw new Err("home_full");
-      await db(sb.from("gym2_members").update({ home_id: home.id, slot: "p" + hex(rand(3)) }).eq("user_id", a.userId));
-      await sb.from("gym2_homes").delete().eq("id", a.homeId);
-      return view(await ctxOf(a.userId));
     }
     case "push.sub": {
       const ep = String(b.endpoint || "");

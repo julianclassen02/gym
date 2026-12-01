@@ -1287,7 +1287,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.11';
+const APP_V='v8.12';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -1730,10 +1730,6 @@ function render(keep){syncBw();sweepFinished();
   if(!SY.token||!me()||!S.profiles[me()]||!S.profiles[me()].cal){
     tabs.classList.add('hide');$('#ttl').textContent='Gym';$('#sub').textContent='';$('#topact').innerHTML='';
     view.innerHTML=(SY.token?vOnboard():vAuth())+verTag();view.scrollTop=0;return;
-  }
-  if(OB.showCode){
-    tabs.classList.add('hide');$('#ttl').textContent='Gym';$('#sub').textContent='';$('#topact').innerHTML='';
-    view.innerHTML=vCode()+verTag();view.scrollTop=0;return;
   }
   tabs.classList.remove('hide');
   $$('.tab').forEach(function(b){b.setAttribute('aria-current',b.dataset.tab===S.tab?'page':'false');});
@@ -2282,68 +2278,82 @@ function patInit(){
   OB.pat=o;return o;
 }
 
-// ===== ACCOUNTS: sign in, create account, first-run profile =====
-const AU={mode:'in',user:'',pw:'',claim:'new',code:'',invite:'',err:'',busy:false};
-const OB={mode:'choose',hh:'solo',code:'',showCode:false,name:'',sex:'',bw:'',goal:'',gym:3,run:1,shifts:'none',link:'',pat:{},err:'',busy:false};
+// ===== ACCOUNTS: home page, sign in, create individual / household profile =====
+const AU={page:'home',user:'',pw:'',name:'',partner:'',err:'',busy:false};
+const OB={bw:'',goal:'',sex:'',gym:3,run:1,shifts:'none',link:'',pat:{},err:'',busy:false};
 const DOWS=[['1','Mon'],['2','Tue'],['3','Wed'],['4','Thu'],['5','Fri'],['6','Sat'],['0','Sun']];
-const AU_ERR={bad_username:'Name: 3–20 letters or numbers, no spaces',bad_password:'Password needs at least 8 characters',username_taken:'That username is taken',
-  bad_invite:'That household code isn’t valid',home_full:'That household is full',bad_login:'Username or password is wrong',too_many_attempts:'Too many tries, wait a few minutes',
-  no_such_household:'Old app code not found',already_migrated:'That person’s data was already moved',slot_taken:'That person’s data was already moved',
-  account_not_empty:'Can’t join once data exists',busy:'Busy, try again shortly'};
+const AU_ERR={bad_username:'Username: 3–24 letters or numbers, no spaces',bad_password:'Password needs at least 8 characters',username_taken:'That username is taken',
+  bad_login:'Name or password is wrong',too_many_attempts:'Too many tries, wait a few minutes',code_taken:'That household password is already taken',
+  same_name:'The two names must be different',bad_name:'Names: 2–24 characters',busy:'Busy, try again shortly'};
 function auErr(e){return AU_ERR[e&&e.code]||'Couldn’t reach the server';}
-function auRead(){
+function formRead(){
   const g=function(id){const el=document.getElementById(id);return el?el.value:null;};
-  ['user','pw','code','invite'].forEach(function(k){const v=g('au-'+k);if(v!==null)AU[k]=v;});
-}
-function obRead(){
-  const g=function(id){const el=document.getElementById(id);return el?el.value:null;};
-  ['name','bw','goal','link','code'].forEach(function(k){const v=g('ob-'+k);if(v!==null)OB[k]=v;});
+  [['au-user','user'],['au-pw','pw'],['au-name','name'],['au-partner','partner']].forEach(function(p){const v=g(p[0]);if(v!==null)AU[p[1]]=v;});
+  [['ob-bw','bw'],['ob-goal','goal'],['ob-link','link']].forEach(function(p){const v=g(p[0]);if(v!==null)OB[p[1]]=v;});
   DOWS.forEach(function(d){['s','e'].forEach(function(k){const v=g('ob-'+d[0]+k);if(v!==null){OB.pat[d[0]]=OB.pat[d[0]]||{};OB.pat[d[0]][k]=v;}});});
 }
 function segBtns(act,opts,cur){
   return '<div class="seg" role="group">'+opts.map(function(o){return '<button data-act="'+act+'" data-val="'+o[0]+'" aria-pressed="'+(String(cur)===String(o[0]))+'">'+esc(o[1])+'</button>';}).join('')+'</div>';
 }
-function vAuth(){
-  const up=AU.mode==='up';
-  let h='<div class="welcome">';
-  h+=segBtns('au-mode',[['up','New user'],['in','Sign in']],AU.mode);
-  h+='<div class="field"><input class="inp" id="au-user" placeholder="'+(up?'Name':'Username')+'" aria-label="'+(up?'Name':'Username')+'" autocapitalize="'+(up?'words':'off')+'" autocorrect="off" autocomplete="username" value="'+esc(AU.user)+'"></div>';
-  h+='<div class="field"><input class="inp" id="au-pw" type="password" placeholder="Password" aria-label="Password" autocomplete="'+(up?'new-password':'current-password')+'" value="'+esc(AU.pw)+'"></div>';
-  if(AU.err)h+='<div class="small" style="color:var(--bad,#b3402f);text-align:center">'+esc(AU.err)+'</div>';
-  h+='<button class="btn block" data-act="au-go"'+(AU.busy?' disabled':'')+'>'+(up?'Continue':'Sign in')+'</button></div>';
-  return h;
+function inp(id,ph,val,extra){
+  return '<div class="field"><input class="inp" id="'+id+'" placeholder="'+esc(ph)+'" aria-label="'+esc(ph)+'" '+(extra||'')+' value="'+esc(val||'')+'"></div>';
 }
-function vCode(){
-  return '<div class="welcome"><div class="small muted" style="text-align:center">Household code</div>'
-   +'<div style="text-align:center;font-family:var(--font-display);font-weight:700;font-size:34px;letter-spacing:.08em">'+esc(SY.acct.code)+'</div>'
-   +'<button class="btn block soft" data-act="acct-copy">Copy</button>'
-   +'<button class="btn block" data-act="ob-code-done">Continue</button></div>';
-}
-function vOnboard(){
-  let h='<div class="welcome">';
-  if(PEOPLE.length<2&&OB.mode==='choose'){
-    return h+'<button class="btn block" data-act="ob-mode" data-val="new">New user</button><button class="btn block soft" data-act="ob-mode" data-val="join">Join household</button></div>';
-  }
-  if(OB.mode==='join'&&PEOPLE.length<2){
-    h+='<div class="field"><input class="inp" id="ob-code" placeholder="Household code" aria-label="Household code" autocapitalize="characters" autocorrect="off" value="'+esc(OB.code)+'"></div>';
-    if(OB.err)h+='<div class="small" style="color:var(--bad,#b3402f);text-align:center">'+esc(OB.err)+'</div>';
-    return h+'<button class="btn block" data-act="ob-join"'+(OB.busy?' disabled':'')+'>Join</button><button class="btn block soft" data-act="ob-mode" data-val="choose">Back</button></div>';
-  }
-  h+='<div class="field"><input class="inp" id="ob-name" placeholder="Name" aria-label="Name" autocapitalize="words" autocorrect="off" value="'+esc(OB.name)+'"></div>';
-  if(PEOPLE.length<2)h+=segBtns('ob-hh',[['solo','Individual'],['pair','Household']],OB.hh);
-  h+=segBtns('ob-sex',[['m','Male'],['f','Female'],['o','Other']],OB.sex);
-  h+='<div class="field"><input class="inp" id="ob-bw" inputmode="decimal" placeholder="Weight (kg)" aria-label="Weight in kg" value="'+esc(OB.bw)+'"></div>';
-  h+='<div class="field"><input class="inp" id="ob-goal" inputmode="decimal" placeholder="Target weight (kg)" aria-label="Target weight in kg" value="'+esc(OB.goal)+'"></div>';
+function errLine(m){return m?'<div class="small" style="color:var(--bad,#b3402f);text-align:center">'+esc(m)+'</div>':'';}
+// profile questions, shared by the individual page, the household page and a partner's first sign-in
+function profileForm(){
+  let h=segBtns('ob-sex',[['m','Male'],['f','Female'],['o','Other']],OB.sex);
+  h+=inp('ob-bw','Weight (kg)',OB.bw,'inputmode="decimal"');
+  h+=inp('ob-goal','Target weight (kg)',OB.goal,'inputmode="decimal"');
   h+='<div class="small muted">Gym sessions a week</div>'+segBtns('ob-gym',[[2,'2'],[3,'3'],[4,'4']],OB.gym);
   h+='<div class="small muted">Cardio a week</div>'+segBtns('ob-run',[[0,'0'],[1,'1'],[2,'2']],OB.run);
   h+='<div class="small muted">Import shifts</div>'+segBtns('ob-shifts',[['none','None'],['link','Calendar link'],['pat','Weekly pattern']],OB.shifts);
-  if(OB.shifts==='link')h+='<div class="field"><input class="inp" id="ob-link" placeholder="Calendar link" aria-label="Calendar link" autocapitalize="off" autocorrect="off" value="'+esc(OB.link)+'"></div>';
+  if(OB.shifts==='link')h+=inp('ob-link','Calendar link',OB.link,'autocapitalize="off" autocorrect="off"');
   if(OB.shifts==='pat')h+=patRows('ob-',OB.pat);
-  if(OB.err)h+='<div class="small" style="color:var(--bad,#b3402f);text-align:center">'+esc(OB.err)+'</div>';
-  h+='<button class="btn block" data-act="ob-done"'+(OB.busy?' disabled':'')+'>Continue</button>';
-  if(PEOPLE.length<2)h+='<button class="btn block soft" data-act="ob-mode" data-val="choose">Back</button>';
-  h+='</div>';
   return h;
+}
+function profileCheck(){
+  if(!OB.sex)return 'Choose one';
+  if(!(num(OB.bw)>25&&num(OB.bw)<250))return 'Enter your weight in kg';
+  if(!(num(OB.goal)>25&&num(OB.goal)<250))return 'Enter your target weight in kg';
+  return '';
+}
+function applyProfile(w){
+  const p=S.profiles[w],bw=num(OB.bw);
+  p.bw=bw;p.goal=num(OB.goal);p.sex=OB.sex;p.gymN=OB.gym;p.runN=OB.run;p.cal=true;p.calAt=today();
+  p.pace5k=OB.sex==='f'?1800:OB.sex==='m'?1500:1620;
+  LIFTS.forEach(function(l){if(!p.lifts[l[0]])p.lifts[l[0]]={w:null,r:1};});
+  S.weigh[w][today()]=bw;
+  if(OB.shifts==='pat'){const pt=patFrom(OB.pat);if(pt)p.pattern=pt;}
+  S.setupDone=true;S.tab='week';S.who=w;
+  persistLocal();syKick();
+}
+function vAuth(){
+  const pg=AU.page;let h='<div class="welcome">';
+  if(pg==='home'){
+    h+='<button class="btn block" data-act="au-page" data-val="solo">Create individual profile</button>'
+      +'<button class="btn block soft" data-act="au-page" data-val="house">Create household profile</button>'
+      +'<button class="btn block soft" data-act="au-page" data-val="in">Sign in</button></div>';
+    return h;
+  }
+  if(pg==='in'){
+    h+=inp('au-user','Username',AU.user,'autocapitalize="off" autocorrect="off" autocomplete="username"');
+    h+='<div class="field"><input class="inp" id="au-pw" type="password" placeholder="Password or household code" aria-label="Password or household code" autocomplete="current-password" value="'+esc(AU.pw)+'"></div>';
+    h+=errLine(AU.err)+'<button class="btn block" data-act="au-go"'+(AU.busy?' disabled':'')+'>Sign in</button>';
+  }else if(pg==='solo'){
+    h+=inp('au-user','Username',AU.user,'autocapitalize="off" autocorrect="off" autocomplete="username"');
+    h+='<div class="field"><input class="inp" id="au-pw" type="password" placeholder="Password" aria-label="Password" autocomplete="new-password" value="'+esc(AU.pw)+'"></div>';
+    h+=profileForm()+errLine(AU.err)+'<button class="btn block" data-act="au-create"'+(AU.busy?' disabled':'')+'>Create profile</button>';
+  }else{
+    h+=inp('au-name','Your name',AU.name,'autocapitalize="words" autocorrect="off"');
+    h+='<div class="field"><input class="inp" id="au-pw" type="password" placeholder="Household password" aria-label="Household password" autocomplete="off" value="'+esc(AU.pw)+'"></div>';
+    h+=inp('au-partner','Partner’s name',AU.partner,'autocapitalize="words" autocorrect="off"');
+    h+=profileForm()+errLine(AU.err)+'<button class="btn block" data-act="au-create"'+(AU.busy?' disabled':'')+'>Create household</button>';
+  }
+  return h+'<button class="btn block soft" data-act="au-page" data-val="home">Back</button></div>';
+}
+// a household partner's first sign-in: only the profile questions
+function vOnboard(){
+  return '<div class="welcome">'+profileForm()+errLine(OB.err)+'<button class="btn block" data-act="ob-done"'+(OB.busy?' disabled':'')+'>Continue</button></div>';
 }
 function patRows(pre,pat){
   return '<div class="stack">'+DOWS.map(function(d){const e=pat[d[0]];
@@ -2355,78 +2365,57 @@ function patFrom(pat){
   return Object.keys(a).length?{a:a}:null;
 }
 const AUTH_ACT={
-  'pat-on':function(el){obRead();OB.pat[el.dataset.d]={s:'09:00',e:'17:00'};render(true);},
-  'pat-off':function(el){obRead();delete OB.pat[el.dataset.d];render(true);},
-  segme:function(el){S.act=el.dataset.val;lsSet('gym-act',S.act);S.who=me();S.pv=null;render(true);},
   pview:function(el){S.pv=el.dataset.val;render(true);},
-  'au-mode':function(el){auRead();AU.mode=el.dataset.val;AU.err='';render();},
+  segme:function(el){S.act=el.dataset.val;lsSet('gym-act',S.act);S.who=me();S.pv=null;render(true);},
+  'pat-on':function(el){formRead();OB.pat[el.dataset.d]={s:'09:00',e:'17:00'};render(true);},
+  'pat-off':function(el){formRead();delete OB.pat[el.dataset.d];render(true);},
+  'au-page':function(el){formRead();AU.page=el.dataset.val;AU.err='';render();},
   'au-go':async function(){
-    auRead();if(AU.busy)return;
-    const up=AU.mode==='up',nm=AU.user.trim(),key=nm.toLowerCase();
+    formRead();if(AU.busy)return;
     AU.busy=true;AU.err='';render();
     try{
-      let res;
-      if(up){
-        res=await api('signup',{username:nm.replace(/\s+/g,''),name:nm,password:AU.pw});
-      }else res=await api('login',{username:key,password:AU.pw});
+      const res=await api('login',{username:AU.user.trim(),password:AU.pw});
       AU.pw='';AU.busy=false;
       sessionStart(res);
+      await syRun();
+    }catch(e){AU.busy=false;SY.token=SY.acct?SY.token:null;AU.err=auErr(e);}
+    render();
+  },
+  'au-create':async function(){
+    formRead();if(AU.busy)return;
+    const house=AU.page==='house';
+    if(house&&!AU.name.trim()){AU.err='Enter your name';render();return;}
+    if(!house&&!AU.user.trim()){AU.err='Choose a username';render();return;}
+    if(house&&!AU.partner.trim()){AU.err='Enter your partner’s name';render();return;}
+    if(!AU.pw){AU.err=house?'Choose a household password':'Choose a password';render();return;}
+    const pc=profileCheck();if(pc){AU.err=pc;render();return;}
+    AU.busy=true;AU.err='';render();
+    try{
+      const res=house?await api('signup.house',{code:AU.pw,name:AU.name.trim(),partner:AU.partner.trim()})
+                     :await api('signup',{username:AU.user.trim(),name:AU.user.trim(),password:AU.pw});
+      AU.pw='';AU.busy=false;
+      sessionStart(res);
+      applyProfile(me());
+      if(OB.shifts==='link'&&OB.link.trim())await icsImport(OB.link.trim(),true);
       await syRun();
     }catch(e){AU.busy=false;if(!SY.acct)SY.token=null;AU.err=auErr(e);}
     render();
   },
-  'ob-mode':function(el){obRead();OB.mode=el.dataset.val;OB.err='';render(true);},
-  'ob-hh':function(el){obRead();OB.hh=el.dataset.val;render(true);},
-  'ob-join':async function(){
-    obRead();if(OB.busy)return;
-    const code=OB.code.trim();
-    if(!code){OB.err='Enter the household code';render();return;}
-    OB.busy=true;OB.err='';render();
-    try{
-      let v;
-      try{v=await api('join',{code:code});}
-      catch(e){
-        // an old-app code: the name chosen at sign-up says which profile is yours
-        const who=String((SY.acct.user&&SY.acct.user.name)||'').trim().toLowerCase();
-        if(e.code==='bad_invite'&&(who==='julian'||who==='viv')){
-          await api('claim',{code:code,who:who});v=await api('me');
-        }else throw e;
-      }
-      setAcct(v);OB.busy=false;OB.mode='choose';
-      await syRun();
-    }catch(e){OB.busy=false;OB.err=auErr(e);}
-    render();
-  },
-  'ob-code-done':function(){OB.showCode=false;render();},
-  'ob-sex':function(el){obRead();OB.sex=el.dataset.val;render(true);},
-  'ob-gym':function(el){obRead();OB.gym=+el.dataset.val;render(true);},
-  'ob-run':function(el){obRead();OB.run=+el.dataset.val;render(true);},
-  'ob-shifts':function(el){obRead();OB.shifts=el.dataset.val;render(true);},
+  'ob-sex':function(el){formRead();OB.sex=el.dataset.val;render(true);},
+  'ob-gym':function(el){formRead();OB.gym=+el.dataset.val;render(true);},
+  'ob-run':function(el){formRead();OB.run=+el.dataset.val;render(true);},
+  'ob-shifts':function(el){formRead();OB.shifts=el.dataset.val;render(true);},
   'ob-done':async function(){
-    obRead();if(OB.busy)return;
-    const w=me(),bw=num(OB.bw),goal=num(OB.goal);
-    if(!OB.sex){OB.err='Choose one';render();return;}
-    if(!OB.name.trim()){OB.err='Enter your name';render();return;}
-    if(!(bw>25&&bw<250)){OB.err='Enter your weight in kg';render();return;}
-    if(!(goal>25&&goal<250)){OB.err='Enter your target weight in kg';render();return;}
-    OB.busy=true;OB.err='';render();
-    if(OB.name.trim()!==((SY.acct.user&&SY.acct.user.name)||'')){try{setAcct(await api('rename',{name:OB.name.trim()}));}catch(e){OB.busy=false;OB.err=auErr(e);render();return;}}
-    const p=S.profiles[w];
-    if(OB.hh==='pair'&&PEOPLE.length<2){p.hh=true;OB.showCode=true;}
-    p.bw=bw;p.goal=goal;p.sex=OB.sex;p.gymN=OB.gym;p.runN=OB.run;p.cal=true;p.calAt=today();
-    p.pace5k=OB.sex==='f'?1800:OB.sex==='m'?1500:1620;
-    LIFTS.forEach(function(l){if(!p.lifts[l[0]])p.lifts[l[0]]={w:null,r:1};});
-    S.weigh[w][today()]=bw;
-    if(OB.shifts==='pat'){const pt=patFrom(OB.pat);if(pt)p.pattern=pt;}
-    S.setupDone=true;S.tab='week';S.who=w;
-    persistLocal();syKick();
-    OB.busy=false;
+    formRead();if(OB.busy)return;
+    const pc=profileCheck();if(pc){OB.err=pc;render();return;}
+    OB.err='';
+    applyProfile(me());
     if(OB.shifts==='link'&&OB.link.trim())await icsImport(OB.link.trim(),true);
     render();
   },
   'acct-out':async function(){
     try{await api('logout');}catch(e){}
-    signedOut();AU.mode='in';closeAllSheets();render();
+    signedOut();AU.page='home';closeAllSheets();render();
   },
   'acct-copy':function(){copyText(SY.acct.code).then(function(){toast('Code copied');});},
   'acct-name':async function(){
@@ -2434,7 +2423,7 @@ const AUTH_ACT={
     try{setAcct(await api('rename',{name:n}));toast('Saved');render(true);}catch(e){toast(auErr(e));}
   },
   'pat-save':function(){
-    obRead();const w=me(),p=S.profiles[w],pt=patFrom(OB.pat);
+    formRead();const w=me(),p=S.profiles[w],pt=patFrom(OB.pat);
     if(pt)p.pattern=pt;else delete p.pattern;
     persistLocal();syKick();toast('Saved');render(true);
   }
