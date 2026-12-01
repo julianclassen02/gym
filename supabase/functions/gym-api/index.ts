@@ -119,7 +119,7 @@ async function handle(b: Record<string, unknown>) {
       home = await db(sb.from("gym2_homes").select("id,code").eq("code", invite).maybeSingle());
       if (!home) throw new Err("bad_invite");
       const n = await db(sb.from("gym2_members").select("user_id").eq("home_id", home.id));
-      if (n.length >= 4) throw new Err("home_full");
+      if (n.length >= 2) throw new Err("home_full");
     }
     const salt = hex(rand(16));
     const user = await db(sb.from("gym2_users").insert({ username, name, salt, hash: await pbkdf2(pw, salt, ITERS), iters: ITERS }).select("id").single());
@@ -195,7 +195,7 @@ async function handle(b: Record<string, unknown>) {
       const mine = await db(sb.from("gym2_docs").select("k").eq("home_id", a.homeId).limit(1));
       if (mine.length) throw new Err("account_not_empty");
       const n = await db(sb.from("gym2_members").select("user_id").eq("home_id", home.id));
-      if (n.length >= 4) throw new Err("home_full");
+      if (n.length >= 2) throw new Err("home_full");
       await db(sb.from("gym2_members").update({ home_id: home.id, slot: "p" + hex(rand(3)) }).eq("user_id", a.userId));
       await sb.from("gym2_homes").delete().eq("id", a.homeId);
       return view(await ctxOf(a.userId));

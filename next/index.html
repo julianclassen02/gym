@@ -1287,7 +1287,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.4';
+const APP_V='v8.5';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -1389,6 +1389,7 @@ function wakeMin(who,iso){
 }
 let linkT=null;
 function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
+  if(!SY.token||!S.profiles[me()]||!S.profiles[me()].cal)return;
   const t=today(),c=CX(),m0=mondayISO(t),plans=[planWeek(S,c,m0),planWeek(S,c,addDays(m0,7))];
   const out={v:1,people:{}};
   PEOPLE.forEach(function(who){
@@ -1409,10 +1410,9 @@ async function api(op,body){
   if(!r.ok){const e=new Error(j.error||('http_'+r.status));e.code=j.error||('http_'+r.status);e.status=r.status;throw e;}
   return j;
 }
-function isPair(w){return w==='julian'||w==='viv';}
 function me(){
   const own=(SY.acct&&SY.acct.slot)||S.me||PEOPLE[0]||null;
-  if(S.act&&isPair(own)&&isPair(S.act)&&PEOPLE.indexOf(S.act)>=0)return S.act;
+  if(S.act&&PEOPLE.length>1&&PEOPLE.indexOf(S.act)>=0)return S.act;
   return own;
 }
 function setAcct(a){
@@ -1420,7 +1420,7 @@ function setAcct(a){
   setPeople(SY.acct.members);
   const mine=SY.acct.members.find(function(m){return m.slot===SY.acct.slot;});
   if(mine&&mine.name)PN[SY.acct.slot]=mine.name;
-  S.me=SY.acct.slot;S.act=isPair(S.me)?(lsGet('gym-act')||null):null;if(!S.who||PEOPLE.indexOf(S.who)<0)S.who=me();
+  S.me=SY.acct.slot;S.act=lsGet('gym-act')||null;if(!S.who||PEOPLE.indexOf(S.who)<0)S.who=me();
   ensurePeople();
   lsSet('gym-sess',JSON.stringify({token:SY.token,acct:SY.acct}));
 }
@@ -1729,6 +1729,10 @@ function render(keep){syncBw();sweepFinished();
   if(!SY.token||!me()||!S.profiles[me()]||!S.profiles[me()].cal){
     tabs.classList.add('hide');$('#ttl').textContent='Gym';$('#sub').textContent='';$('#topact').innerHTML='';
     view.innerHTML=SY.token?vOnboard():vAuth();view.scrollTop=0;return;
+  }
+  if(OB.showCode){
+    tabs.classList.add('hide');$('#ttl').textContent='Gym';$('#sub').textContent='';$('#topact').innerHTML='';
+    view.innerHTML=vCode();view.scrollTop=0;return;
   }
   tabs.classList.remove('hide');
   $$('.tab').forEach(function(b){b.setAttribute('aria-current',b.dataset.tab===S.tab?'page':'false');});
@@ -2194,9 +2198,9 @@ function settingsBody(){
   h+='<div class="srow" data-act="sync-now" role="button" tabindex="0"><span>Sync</span><span class="syline-t '+hl+'"><i></i><span id="sy-status">'+esc(syLabel())+'</span></span></div>';
   if(w!=='viv')h+='<div class="srow synrow"><input id="ics-link" class="inp" placeholder="Enter calendar link" aria-label="Calendar link" autocapitalize="off" autocorrect="off"><button class="btn sm" data-act="ics-save">Import</button><button class="btn sm soft" data-act="shifts-open">View</button></div>';
   if(w==='julian'||w==='viv')h+='<div class="srow"><span>Reminders</span><button class="sw" data-act="push-toggle" role="switch" aria-checked="'+pushOn()+'" aria-label="Reminders"></button></div>';
-  if(isPair(SY.acct.slot)&&PEOPLE.indexOf('julian')>=0&&PEOPLE.indexOf('viv')>=0)h+='<div class="srow"><span>User</span>'+seg('me',PEOPLE.map(function(x){return [x,PN[x]];}),me(),'roomy','segme')+'</div>';
+  if(PEOPLE.length>1)h+='<div class="srow"><span>User</span>'+seg('me',PEOPLE.map(function(x){return [x,PN[x]];}),me(),'roomy','segme')+'</div>';
   if(w===SY.acct.slot)h+='<div class="srow synrow"><input id="acct-nm" class="inp" aria-label="Name" value="'+esc(PN[w])+'"><button class="btn sm" data-act="acct-name">Save</button></div>';
-  if(w==='julian'||w==='viv')h+='<div class="srow" data-act="acct-copy" role="button" tabindex="0"><span>Home code</span><span>'+esc(SY.acct.code)+'</span></div>';
+  if(PEOPLE.length>1||p.hh)h+='<div class="srow" data-act="acct-copy" role="button" tabindex="0"><span>Home code</span><span>'+esc(SY.acct.code)+'</span></div>';
   h+='<div class="srow"><span>'+esc((SY.acct.user&&SY.acct.user.username)||'')+'</span><button class="btn sm soft" data-act="acct-out">Sign out</button></div>';
   h+='</div>';
   if(w!=='julian'&&w!=='viv')h+='<details class="dd"><summary><span>Weekly pattern</span></summary><div class="ddb">'+patRows('ob-',patInit())+'<button class="btn sm" data-act="pat-save">Save</button></div></details>';
@@ -2278,10 +2282,10 @@ function patInit(){
 
 // ===== ACCOUNTS: sign in, create account, first-run profile =====
 const AU={mode:'in',user:'',pw:'',claim:'new',code:'',invite:'',err:'',busy:false};
-const OB={name:'',sex:'',bw:'',goal:'',gym:3,run:1,shifts:'none',link:'',pat:{},err:'',busy:false};
+const OB={mode:'new',hh:'solo',code:'',showCode:false,name:'',sex:'',bw:'',goal:'',gym:3,run:1,shifts:'none',link:'',pat:{},err:'',busy:false};
 const DOWS=[['1','Mon'],['2','Tue'],['3','Wed'],['4','Thu'],['5','Fri'],['6','Sat'],['0','Sun']];
 const AU_ERR={bad_username:'Name: 3–20 letters or numbers, no spaces',bad_password:'Password needs at least 8 characters',username_taken:'That username is taken',
-  bad_invite:'That invite code isn’t valid',home_full:'That home is full',bad_login:'Username or password is wrong',too_many_attempts:'Too many tries, wait a few minutes',
+  bad_invite:'That household code isn’t valid',home_full:'That household is full',bad_login:'Username or password is wrong',too_many_attempts:'Too many tries, wait a few minutes',
   no_such_household:'Old app code not found',already_migrated:'That person’s data was already moved',slot_taken:'That person’s data was already moved',
   account_not_empty:'Can’t join once data exists',busy:'Busy, try again shortly'};
 function auErr(e){return AU_ERR[e&&e.code]||'Couldn’t reach the server';}
@@ -2291,7 +2295,7 @@ function auRead(){
 }
 function obRead(){
   const g=function(id){const el=document.getElementById(id);return el?el.value:null;};
-  ['bw','goal','link'].forEach(function(k){const v=g('ob-'+k);if(v!==null)OB[k]=v;});
+  ['bw','goal','link','code'].forEach(function(k){const v=g('ob-'+k);if(v!==null)OB[k]=v;});
   DOWS.forEach(function(d){['s','e'].forEach(function(k){const v=g('ob-'+d[0]+k);if(v!==null){OB.pat[d[0]]=OB.pat[d[0]]||{};OB.pat[d[0]][k]=v;}});});
 }
 function segBtns(act,opts,cur){
@@ -2307,8 +2311,21 @@ function vAuth(){
   h+='<button class="btn block" data-act="au-go"'+(AU.busy?' disabled':'')+'>'+(up?'Continue':'Sign in')+'</button></div>';
   return h;
 }
+function vCode(){
+  return '<div class="welcome"><div class="small muted" style="text-align:center">Household code</div>'
+   +'<div style="text-align:center;font-family:var(--font-display);font-weight:700;font-size:34px;letter-spacing:.08em">'+esc(SY.acct.code)+'</div>'
+   +'<button class="btn block soft" data-act="acct-copy">Copy</button>'
+   +'<button class="btn block" data-act="ob-code-done">Continue</button></div>';
+}
 function vOnboard(){
   let h='<div class="welcome">';
+  if(PEOPLE.length<2)h+=segBtns('ob-mode',[['new','Set up'],['join','Join household']],OB.mode);
+  if(OB.mode==='join'&&PEOPLE.length<2){
+    h+='<div class="field"><input class="inp" id="ob-code" placeholder="Household code" aria-label="Household code" autocapitalize="characters" autocorrect="off" value="'+esc(OB.code)+'"></div>';
+    if(OB.err)h+='<div class="small" style="color:var(--bad,#b3402f);text-align:center">'+esc(OB.err)+'</div>';
+    return h+'<button class="btn block" data-act="ob-join"'+(OB.busy?' disabled':'')+'>Join</button></div>';
+  }
+  if(PEOPLE.length<2)h+=segBtns('ob-hh',[['solo','Just me'],['pair','With a partner']],OB.hh);
   h+=segBtns('ob-sex',[['m','Male'],['f','Female'],['o','Other']],OB.sex);
   h+='<div class="field"><input class="inp" id="ob-bw" inputmode="decimal" placeholder="Weight (kg)" aria-label="Weight in kg" value="'+esc(OB.bw)+'"></div>';
   h+='<div class="field"><input class="inp" id="ob-goal" inputmode="decimal" placeholder="Target weight (kg)" aria-label="Target weight in kg" value="'+esc(OB.goal)+'"></div>';
@@ -2341,24 +2358,36 @@ const AUTH_ACT={
       let res;
       if(up){
         res=await api('signup',{username:nm.replace(/\s+/g,''),name:nm,password:AU.pw});
-      }else{
-        try{res=await api('login',{username:key,password:AU.pw});}
-        catch(e){
-          // first sign-in for Julian or Viv: moves their data over from the old app
-          if(e.code==='bad_login'&&(key==='julian'||key==='viv')&&AU.pw==='mayhem123'){
-            res=await api('signup',{username:key,name:key==='julian'?'Julian':'Viv',password:AU.pw});
-            SY.token=res.token;
-            await api('claim',{code:'mayhem123',who:key});
-            res=Object.assign({token:res.token},await api('me'));
-          }else throw e;
-        }
-      }
+      }else res=await api('login',{username:key,password:AU.pw});
       AU.pw='';AU.busy=false;
       sessionStart(res);
       await syRun();
     }catch(e){AU.busy=false;if(!SY.acct)SY.token=null;AU.err=auErr(e);}
     render();
   },
+  'ob-mode':function(el){obRead();OB.mode=el.dataset.val;OB.err='';render(true);},
+  'ob-hh':function(el){obRead();OB.hh=el.dataset.val;render(true);},
+  'ob-join':async function(){
+    obRead();if(OB.busy)return;
+    const code=OB.code.trim();
+    if(!code){OB.err='Enter the household code';render();return;}
+    OB.busy=true;OB.err='';render();
+    try{
+      let v;
+      try{v=await api('join',{code:code});}
+      catch(e){
+        // an old-app code: the name chosen at sign-up says which profile is yours
+        const who=String((SY.acct.user&&SY.acct.user.name)||'').trim().toLowerCase();
+        if(e.code==='bad_invite'&&(who==='julian'||who==='viv')){
+          await api('claim',{code:code,who:who});v=await api('me');
+        }else throw e;
+      }
+      setAcct(v);OB.busy=false;OB.mode='new';
+      await syRun();
+    }catch(e){OB.busy=false;OB.err=auErr(e);}
+    render();
+  },
+  'ob-code-done':function(){OB.showCode=false;render();},
   'ob-sex':function(el){obRead();OB.sex=el.dataset.val;render(true);},
   'ob-gym':function(el){obRead();OB.gym=+el.dataset.val;render(true);},
   'ob-run':function(el){obRead();OB.run=+el.dataset.val;render(true);},
@@ -2371,6 +2400,7 @@ const AUTH_ACT={
     if(!(goal>25&&goal<250)){OB.err='Enter your target weight in kg';render();return;}
     OB.busy=true;OB.err='';render();
     const p=S.profiles[w];
+    if(OB.hh==='pair'&&PEOPLE.length<2){p.hh=true;OB.showCode=true;}
     p.bw=bw;p.goal=goal;p.sex=OB.sex;p.gymN=OB.gym;p.runN=OB.run;p.cal=true;p.calAt=today();
     p.pace5k=OB.sex==='f'?1800:OB.sex==='m'?1500:1620;
     LIFTS.forEach(function(l){if(!p.lifts[l[0]])p.lifts[l[0]]={w:null,r:1};});
