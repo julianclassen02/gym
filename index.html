@@ -395,6 +395,10 @@ div.rec.ro{cursor:default;pointer-events:none}
 
 .stick::before{content:'';position:absolute;left:0;right:0;bottom:100%;height:24px;background:var(--paper)}
 
+/* pinned bars match the page background (the soft glow at the top) instead of a flat patch */
+.stick,.logprog,.stick::before{background:radial-gradient(120% 46% at 50% -8%,var(--glow),transparent 70%) fixed,var(--paper)}
+:root[data-me="viv"] .stick,:root[data-me="viv"] .logprog,:root[data-me="viv"] .stick::before{background:radial-gradient(120% 46% at 50% -8%,rgba(207,138,147,.28),transparent 70%) fixed,var(--paper)}
+
 </style>
 </head>
 <body>
@@ -1372,7 +1376,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v7.38';
+const APP_V='v7.39';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
