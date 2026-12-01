@@ -207,7 +207,7 @@ code,.code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12p
 .sheet-foot .btn{flex:1}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 @keyframes rise{from{transform:translateY(24px);opacity:.6}to{transform:none;opacity:1}}
-.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 90px);transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:99px;font-size:14px;z-index:40;max-width:90%;text-align:center}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 150px);transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:99px;font-size:14px;z-index:40;max-width:90%;text-align:center}
 .welcome{display:flex;flex-direction:column;gap:14px;padding-top:4px}
 .welcome h2{font-size:28px}
 .pcard{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
@@ -371,6 +371,8 @@ html.rotr body{transform:translateX(var(--sw)) rotate(90deg)}
 .sheet.pop{overflow:hidden}
 .sheet.pop .btn{white-space:nowrap;padding-left:12px;padding-right:12px}
 div.rec.ro{cursor:default;pointer-events:none}
+.rest{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 84px);transform:translateX(-50%);z-index:15;min-width:84px;padding:10px 20px;border-radius:99px;border:0;background:var(--ink);color:var(--paper);font:600 20px/1 var(--font-display,inherit);font-variant-numeric:tabular-nums;box-shadow:0 6px 18px rgba(0,0,0,.22)}
+.rest.go{background:var(--accent);color:var(--accent-ink)}
 
 </style>
 </head>
@@ -387,6 +389,7 @@ div.rec.ro{cursor:default;pointer-events:none}
 </div>
 <div id="layer"></div>
 <div id="toast" class="toast" hidden></div>
+<button id="rest" class="rest" data-act="rest-skip" hidden aria-label="Rest timer"></button>
 <script>
 (function(){
 'use strict';
@@ -758,6 +761,20 @@ function exHistory(ctx,who,exId){
 function bestSet(entries){
   let b=null;entries.forEach(function(e){const v=e1rm(e.w,e.r);if(!b||v>b.v||(v===b.v&&(+e.r||0)>(+b.e.r||0)))b={e:e,v:v};});
   return b?b.e:null;
+}
+// A new personal record: not the first time you do the exercise, the weight went up, and the estimated max beats every earlier session.
+// Returns the id of the set that earned it today (or null).
+function prSet(ctx,who,iso,exId){
+  const hist=exHistory(ctx,who,exId).filter(function(h){return h.iso<iso;});
+  if(!hist.length)return null;
+  let bestE=0,maxW=0;
+  hist.forEach(function(h){h.entries.forEach(function(e){bestE=Math.max(bestE,e1rm(e.w,e.r));maxW=Math.max(maxW,+e.w||0);});});
+  const L=(ctx.logs[who]||{})[iso];let top=null;
+  ((L&&L.entries)||[]).forEach(function(e){
+    if(e.ex!==exId||!(+e.w>maxW))return;
+    const v=e1rm(e.w,e.r);if(v>bestE&&(!top||v>top.v))top={id:e.id,v:v};
+  });
+  return top?top.id:null;
 }
 function e1rmSeries(ctx,who,exId){
   const pts=exHistory(ctx,who,exId).map(function(h){
@@ -1297,7 +1314,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v7.17';
+const APP_V='v7.18';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1704,6 +1721,7 @@ function exBlock(c,who,ex,e,dl,ox,open,rows,del){
   const wt=dl.wt&&+dl.wt[id]>0?+dl.wt[id]:0,hasW=df.w>0||wt>0,edit=hasW&&ex.equip!=='home',eff=wt||df.w;
   const su=sideUnit(ex),per=su?' per '+su:'',rep=df.r+(sec?' s':''),sr=(e.sets||rows)+' × '+rep+per;
   const x=del?'<button class="icon-btn" data-act="ex-del" data-ex="'+id+'" aria-label="Remove exercise">×</button>':'';
+  const prId=dl.entries.length?prSet(c,who,S.logDate,id):null;
   let h='<details class="dd" data-ex="'+id+'"'+(open?' open':'')+'><summary><span class="nm">'+esc(ex.name)+'</span>';
   if(edit)h+='<span class="wbox"><input class="wi" inputmode="decimal" data-wt="'+id+'" placeholder="'+fmtKg(df.w)+'" value="'+(wt?fmtKg(wt):'')+'" aria-label="Weight in kg"><i>kg</i></span><small class="muted">'+sr+'</small>';
   else h+='<small class="muted">'+(hasW?fmtKg(eff)+' kg · ':'')+sr+'</small>';
@@ -1715,7 +1733,7 @@ function exBlock(c,who,ex,e,dl,ox,open,rows,del){
     if(!hasW)tx=rep+u+per;
     else if(edit)tx='<span class="wbox"><input class="wi sm" inputmode="decimal" data-sw="'+id+'" data-k="'+k+'" placeholder="'+fmtKg(eff)+'" value="'+(sw?fmtKg(sw):'')+'" aria-label="Weight for set '+k+'"><i>kg</i></span><span>· '+rep+u+per+'</span>';
     else tx='<span><span data-rw="'+id+'">'+fmtKg(eff)+'</span> kg · '+rep+u+per+'</span>';
-    h+='<div class="chk"><button class="box'+(on?' on':'')+'" data-act="'+(on?'untick':'tick')+'" data-ex="'+id+'" data-k="'+k+'" aria-label="Set '+k+'"><i>'+(on?'✓':'')+'</i></button><span class="chk-main" style="padding:10px 0"><b>Set '+k+'</b></span><span class="wtx">'+tx+'</span></div>';
+    h+='<div class="chk"><button class="box'+(on?' on':'')+'" data-act="'+(on?'untick':'tick')+'" data-ex="'+id+'" data-k="'+k+'" aria-label="Set '+k+'"><i>'+(on?'✓':'')+'</i></button><span class="chk-main" style="padding:10px 0"><b>Set '+k+(prId&&prId===id+'#'+k?' <span class="pill good" style="margin-left:6px;padding:2px 8px;font-size:12px">PR</span>':'')+'</b></span><span class="wtx">'+tx+'</span></div>';
   }
   return h+'</div></details>';
 }
@@ -2533,7 +2551,10 @@ const ACT={
     const pw=own?null:togetherWith(iso,who);
     if(pw){const pr=recOf(iso,pw).r;addSets(pw,iso,id,k,logDefaults(c,pw,ex,peFor(c,pw,pr,ex,false)));}
     (S.openEx=S.openEx||{})[who+id]=true;
+    const pe0=peFor(c,who,q.r,ex,own);
+    startRest(ex.unit==='sec'?45:ex.equip==='home'?60:(pe0.hi<=10?120:90));
     changed();render(true);
+    if(prSet(c,who,iso,id)===id+'#'+k)toast('New PR · '+ex.name);
   },
   untick:function(el){
     const who=S.who,iso=today(),id=el.dataset.ex,keep=+el.dataset.k-1;
@@ -2544,6 +2565,7 @@ const ACT={
     (S.openEx=S.openEx||{})[who+id]=true;
     cleanLog(who,iso);changed();render(true);
   },
+  'rest-skip':function(){restEnd=0;restTick();},
   finish:function(){
     const who=S.who,iso=today(),d=dayLog(who,iso,false);
     if(!d||!d.entries.length){toast('Tick at least one set');return;}
@@ -2809,6 +2831,26 @@ document.addEventListener('toggle',function(e){
     if(d.open)document.querySelectorAll('details.dd[data-ex][open]').forEach(function(o){if(o!==d)o.open=false;});
   }
 },true);
+// rest timer: starts when a set is ticked, beeps at zero
+let restEnd=0,restDone=0,restAC=null;
+function startRest(sec){
+  restEnd=Date.now()+sec*1000;restDone=0;
+  try{const AC=window.AudioContext||window.webkitAudioContext;if(AC){restAC=restAC||new AC();if(restAC.state==='suspended')restAC.resume();}}catch(_){}
+  restTick();
+}
+function restBeep(){
+  try{if(!restAC)return;[0,.22].forEach(function(d){const o=restAC.createOscillator(),g=restAC.createGain();o.frequency.value=880;g.gain.setValueAtTime(.0001,restAC.currentTime+d);g.gain.exponentialRampToValueAtTime(.25,restAC.currentTime+d+.02);g.gain.exponentialRampToValueAtTime(.0001,restAC.currentTime+d+.18);o.connect(g);g.connect(restAC.destination);o.start(restAC.currentTime+d);o.stop(restAC.currentTime+d+.2);});}catch(_){}
+}
+function restTick(){
+  const el=document.getElementById('rest');if(!el)return;
+  if(!restEnd||S.tab!=='log'){el.hidden=true;return;}
+  const left=Math.ceil((restEnd-Date.now())/1000);
+  if(left>0){el.hidden=false;el.classList.remove('go');el.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');return;}
+  if(!restDone){restDone=Date.now();restBeep();try{navigator.vibrate&&navigator.vibrate([120,80,120]);}catch(_){}}
+  if(Date.now()-restDone>8000){restEnd=0;el.hidden=true;return;}
+  el.hidden=false;el.classList.add('go');el.textContent='Go';
+}
+setInterval(restTick,500);
 let wakeLk=null;
 function wakeSync(){
   if(!('wakeLock' in navigator))return;
