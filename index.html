@@ -702,11 +702,17 @@ function guessMuscles(name){
 
 // ---- strength numbers ----
 function e1rm(w,r){w=+w;r=+r||1;if(!(w>0))return 0;return r<=1?w:w*(1+Math.min(r,15)/30);}
-function maxOf(prof,ref){
-  const l=prof&&prof.lifts&&prof.lifts[ref];
-  if(l&&+l.w>0)return {kg:e1rm(l.w,l.r||1),est:false};
+// A person's strength for a main lift: their best logged set on that lift, else a beginner estimate from bodyweight.
+function noviceMax(prof,ref){
   const nv=NOVICE[prof&&prof.who]||RATIO;
-  return {kg:((prof&&prof.bw)||(prof&&prof.who==='viv'?56:68))*(nv[ref]||.5),est:true};
+  return ((prof&&prof.bw)||(prof&&prof.who==='viv'?56:68))*(nv[ref]||.5);
+}
+function maxOf(prof,ref,ctx,who){
+  if(ctx&&who){
+    const id=Object.keys(CAL_REF).find(function(k){return CAL_REF[k]===ref;});
+    if(id){let best=0;exHistory(ctx,who,id).forEach(function(d){d.entries.forEach(function(e){best=Math.max(best,e1rm(e.w,e.r));});});if(best>0)return {kg:best,est:false};}
+  }
+  return {kg:noviceMax(prof,ref),est:true};
 }
 function newProfile(who){
   const t={};MUSCLES.forEach(function(m){t[m[0]]=DEF_TARGETS[m[0]];});
@@ -731,7 +737,7 @@ function homeRI(ctx,who,ex){
   if(!ex.ref)return 0.6;
   const load=(ex.kb||0)*(kit.kb||12)+(ex.bw||0)*bw+(ex.band||0)*(BAND_EQ[kit.bands]||15);
   if(!load)return 0.6;
-  const ref=maxOf(prof,ex.ref).kg*(ex.refK||1)+(REFBW[ex.ref]||0)*bw;
+  const ref=maxOf(prof,ex.ref,ctx,who).kg*(ex.refK||1)+(REFBW[ex.ref]||0)*bw;
   return clamp(load/ref,0.05,1.2);
 }
 function riLabel(ri){return ri>=.55?'Solid':ri>=.4?'Moderate':'Light';}
@@ -849,7 +855,7 @@ function refOf(ex){
 function suggestLoad(ctx,who,ex,repsTarget){
   if(ex.equip==='home'||ex.unit==='sec'||ex.bwEx)return null;
   const rf=refOf(ex);if(!rf)return null;
-  const prof=ctx.profiles[who],m=maxOf(prof,rf[0]);
+  const prof=ctx.profiles[who],m=maxOf(prof,rf[0],ctx,who);
   const rir=prof.intensity==='gentle'?3:prof.intensity==='push'?1:2;
   const kg=m.kg*rf[1]/(1+(repsTarget+rir)/30);
   return {kg:Math.max(2.5,r25(kg)),est:m.est};
@@ -1345,6 +1351,15 @@ function weightTrend(who){
   if(old.length){const o=old[old.length-1];const wks=(parseISO(last.iso)-parseISO(o.iso))/(7*DAYMS);if(wks>0)pw=(last.t-o.t)/wks;}
   return {trend:r1(last.t),last:last.v,date:last.iso,perWeek:pw==null?null:Math.round(pw*100)/100,series:s};
 }
+// Bodyweight follows the latest weigh-in; profiles always count as set up (no separate calibration)
+function syncBw(){
+  PEOPLE.forEach(function(w){
+    const p=S.profiles&&S.profiles[w];if(!p)return;
+    if(!p.cal)p.cal=true;
+    const wk=(S.weigh&&S.weigh[w])||{},ks=Object.keys(wk).sort();
+    if(ks.length){const v=+wk[ks[ks.length-1]];if(v>0)p.bw=v;}
+  });
+}
 function weighDue(who){
   const s=weighSeries(who);if(!s.length)return true;
   return s[s.length-1].iso<=addDays(today(),-7);
@@ -1376,7 +1391,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v7.40';
+const APP_V='v7.41';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1641,7 +1656,7 @@ function profSummary(who){
 
 const TITLES={week:['Schedule'],log:['Log'],workouts:['Workouts'],progress:['Progress']};
 function gearBtn(){const w=me();return '<button class="icon-btn ring" data-act="settings" aria-label="Settings" style="font-family:var(--font-display);font-weight:700;font-size:19px;color:var(--'+who2cls(w)+');background:var(--'+who2cls(w)+'-soft);border-color:transparent">'+PN[w][0]+'</button>';}
-function render(keep){sweepFinished();
+function render(keep){syncBw();sweepFinished();
   document.documentElement.dataset.me=me();
   const tc=document.querySelector('meta[name=theme-color]');if(tc)tc.content=me()==='viv'?'#f7e9e5':'#edf1e4';
   const view=$('#view'),tabs=$('.tabs');
@@ -1708,7 +1723,6 @@ function vWeek(){
   if(!SY.cfg&&!Object.keys(S.shifts).length)h+='<div class="banner info"><b>No shifts yet.</b> Open Kitchen Table once on this phone and they appear here, or tap a name on any day to add them.</div>';
   const anyJ=W.days.some(function(d){return S.shifts[d]&&S.shifts[d].julian;});
   if(Object.keys(S.shifts).length&&!anyJ)h+='<div class="banner">No shifts for Julian this week, so he is treated as free. Import them in Kitchen Table, or tap a name to add.</div>';
-  PEOPLE.forEach(function(w){if(!S.profiles[w].cal)h+='<div class="banner info">'+PN[w]+' has not calibrated yet, so beginner estimates are used. <button class="btn sm soft" data-act="cal" data-who="'+w+'" style="margin-top:6px">Calibrate '+PN[w]+'</button></div>';});
   if(weighDue(m)&&S.profiles[m].cal)h+='<div class="banner info"><b>Weekly weigh-in</b> is due. <button class="btn sm soft" data-act="weigh" style="margin-top:6px">Add weight</button></div>';
   const labelRange=fmtShort(base)+' – '+fmtShort(addDays(base,6));
   h+='<div class="wknav"><button class="icon-btn" data-act="wk" data-d="-1" aria-label="Previous week"'+(S.weekOff<=wkMin()?' disabled style="opacity:.3"':'')+'>‹</button><button class="wk-mid" data-act="this-week"><b>'+labelRange+'</b><span>'+(S.weekOff===0?'This week':S.weekOff===1?'Next week':S.weekOff===-1?'Last week':(S.weekOff>0?S.weekOff+' weeks ahead':-S.weekOff+' weeks ago'))+'</span></button><button class="icon-btn" data-act="wk" data-d="1" aria-label="Next week">›</button></div>';
@@ -1906,11 +1920,9 @@ function pSets(who,c){
 }
 function calPoint(who,id){
   const ref=CAL_REF[id],p=S.profiles[who];if(!ref)return null;
-  const l=p.lifts[ref];
-  if(l&&+l.w>0&&p.calAt)return {iso:p.calAt,v:e1rm(l.w,l.r),start:true};
-  // no manual number: show the novice estimate from bodyweight, dated just before the first logged set
+  // before any logged set: the beginner estimate from bodyweight, dated just before the first logged set
   const h=exHistory(CX(),who,id),first=h.length?addDays(h[h.length-1].iso,-1):today();
-  return {iso:(p.calAt&&p.calAt<first)?p.calAt:first,v:maxOf(p,ref).kg,start:true,def:true};
+  return {iso:first,v:noviceMax(p,ref),start:true,def:true};
 }
 // ---- calendar: every finished workout ----
 const MLONG=['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -2118,7 +2130,6 @@ function pushOn(){return lsGet('gym-push')==='1'&&('Notification' in window)&&No
 function settingsBody(){
   const w=me(),p=S.profiles[w],hl=syHealth();
   let h='<details class="dd"><summary><span>Edit profile</span></summary><div class="ddb">';
-  h+='<div class="srow"><span>Bodyweight and main lifts</span><button class="btn sm ghost" data-act="cal" data-who="'+w+'">'+(p.cal?'Edit':'Calibrate')+'</button></div>';
   h+=stepRow('Gym sessions a week',w,'gymN',2,3,p.gymN);
   h+=stepRow('Easy run a week',w,'runN',0,1,p.runN);
   h+='<details class="sub"><summary class="srow"><span>Weekly set guidelines</span></summary>'+MUSCLES.map(function(m){return '<div class="srow"><span>'+m[1]+'</span><span class="stepper"><button data-act="tstep" data-who="'+w+'" data-m="'+m[0]+'" data-d="-1" aria-label="Fewer">−</button><b>'+p.targets[m[0]]+'</b><button data-act="tstep" data-who="'+w+'" data-m="'+m[0]+'" data-d="1" aria-label="More">+</button></span></div>';}).join('')+'</details>';
@@ -2184,33 +2195,6 @@ function sweepFinished(){
   return n;
 }
 function refresh(el){const ov=el&&el.closest?el.closest('.overlay'):null;if(ov)ov._ctx.render();else render(true);}
-
-// ---- calibration ----
-function openCal(who){
-  const p=S.profiles[who],d={bw:p.bw||'',lifts:{}};
-  LIFTS.forEach(function(l){const x=p.lifts[l[0]]||{};d.lifts[l[0]]={w:x.w||'',r:x.r>1?x.r:''};});
-  openSheet({title:PN[who]+' · calibration',cls:'tall',ctx:{who:who,d:d},
-    body:function(c){
-      const d=c.d,bwN=num(d.bw)||(c.who==='julian'?68:56),est={};
-      LIFTS.forEach(function(l){est[l[0]]=r25(bwN*NOVICE[c.who][l[0]]);});
-      let h='<div class="sect"><div class="set-hd"><span class="ic">⚖️</span><span><b>Bodyweight</b></span></div><div class="field"><input inputmode="decimal" data-bind="bw" value="'+esc(d.bw)+'" placeholder="kg" aria-label="Bodyweight in kg"></div></div>';
-      h+='<div class="sect"><div class="set-hd"><span class="ic">🏋️</span><span><b>Main lifts</b></span></div>';
-      LIFTS.forEach(function(l){h+='<div class="lift"><span>'+l[1]+'</span><input inputmode="decimal" data-bind="lifts.'+l[0]+'.w" value="'+esc(d.lifts[l[0]].w)+'" placeholder="'+(est[l[0]]?'~'+est[l[0]]+' kg':'kg')+'" aria-label="'+l[1]+' weight"><input inputmode="numeric" data-bind="lifts.'+l[0]+'.r" value="'+esc(d.lifts[l[0]].r)+'" placeholder="× 1" aria-label="'+l[1]+' reps"></div>';});
-      h+='</div>';
-      return h;
-    },
-    foot:function(){return '<button class="btn ghost" data-act="close">Cancel</button><button class="btn" data-act="cal-save">Save</button>';}});
-}
-function saveCal(c){
-  const d=c.d,who=c.who,p=S.profiles[who];
-  const bw=num(d.bw);if(!(bw>25&&bw<250)){toast('Enter a bodyweight in kg');return;}
-  p.bw=bw;
-  LIFTS.forEach(function(l){const x=d.lifts[l[0]],w=num(x.w);p.lifts[l[0]]={w:w>0?w:null,r:Math.max(1,Math.round(num(x.r))||1)};});
-  p.cal=true;p.calAt=today();
-  const wk=S.weigh[who];const recent=Object.keys(wk).some(function(k){return k>=addDays(today(),-3);});
-  if(!recent)wk[today()]=bw;
-  closeSheet(c.ov);changed();render(true);toast(PN[who]+' calibrated');
-}
 
 // ---- weigh-in ----
 function openWeigh(){
@@ -2558,8 +2542,6 @@ const ACT={
   tab:function(el){S.tab=el.dataset.tab;$$('.overlay').forEach(function(o){o.remove();});render();},
   settings:function(){openSettings();},
   'set-me':function(el){S.me=el.dataset.val;S.who=S.me;lsSet('gym-me',S.me);render(true);},
-  cal:function(el){openCal(el.dataset.who);},
-  'cal-save':function(el){saveCal(el.closest('.overlay')._ctx);},
   'setup-done':function(){
     const w=S.me,bw=num(S.suBw);
     if(!w){toast('Choose who you are');return;}
