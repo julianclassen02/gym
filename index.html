@@ -1376,7 +1376,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v7.39';
+const APP_V='v7.40';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1891,8 +1891,8 @@ function barRow(name,actual,target){
 function vProgress(){
   S.who=me();
   const who=S.who,c=CX();
-  let h='<div class="stack">'+seg('ptab',[['cal','Sessions'],['sets','Sets'],['steps','Steps'],['weight','Weight'],['strength','Strength']],S.ptab,'tight','segp');
-  h+=({sets:pSets,steps:pSteps,strength:pStrength,weight:pWeight,cal:pCal})[S.ptab](who,c);
+  let h='<div class="stack">'+seg('ptab',[['cal','Sessions'],['sets','Sets'],['weight','Weight'],['strength','Strength']],S.ptab,'','segp');
+  h+=({sets:pSets,strength:pStrength,weight:pWeight,cal:pCal}[S.ptab]||pCal)(who,c);
   return h+'</div>';
 }
 function pSets(who,c){
