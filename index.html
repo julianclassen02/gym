@@ -1177,13 +1177,50 @@ function buildRun(ctx,who,rec){
 }
 
 // ---- workouts ----
+// Set counts follow each person's weekly set targets. The shared Full body A/B/C are the base; for each person the sets are nudged
+// (2 to 5 per exercise) so the week's total per muscle lands as close as possible to their targets (primary muscle 1, secondary 0.5).
+function scalable(x){return x.equip!=='home'&&x.pat!=='mobility'&&x.unit!=='sec';}
+const SPCACHE={};
+function setPlan(ctx,who){
+  const prof=S.profiles&&S.profiles[who],t=prof&&prof.targets;if(!t)return null;
+  const exm=exMap(ctx),slots=[],vol={};
+  const key=who+'|'+MUSCLES.map(function(m){return t[m[0]];}).join(',')+'|'+DEF_PRESETS.map(function(id){const pr=getPreset(ctx,id);return pr?pr.exercises.map(function(e){return e.ex+e.sets;}).join(''):'';}).join('/');
+  if(SPCACHE.k===key)return SPCACHE.v;
+  const credit=function(x,n,sign){(x.pri||[]).forEach(function(m){vol[m]=(vol[m]||0)+sign*n;});(x.sec||[]).forEach(function(m){vol[m]=(vol[m]||0)+sign*n*.5;});};
+  DEF_PRESETS.forEach(function(id){
+    const pr=getPreset(ctx,id);if(!pr)return;
+    pr.exercises.forEach(function(pe,i){
+      const x=exm[pe.ex];if(!x)return;const n=+pe.sets||3;credit(x,n,1);
+      if(scalable(x))slots.push({id:id,i:i,x:x,base:n,n:n,lo:Math.min(2,n),hi:Math.max(5,n)});
+    });
+  });
+  const err=function(){let e=0;MUSCLES.forEach(function(m){const d=(vol[m[0]]||0)-(t[m[0]]||0);e+=d*d;});slots.forEach(function(s){e+=.15*(s.n-s.base)*(s.n-s.base);});return e;};
+  let cur=err(),moved=true,guard=0;
+  while(moved&&guard++<60){
+    moved=false;
+    slots.forEach(function(s){
+      [1,-1].forEach(function(d){
+        const nn=s.n+d;if(nn<s.lo||nn>s.hi)return;
+        credit(s.x,s.n,-1);credit(s.x,nn,1);const prev=s.n;s.n=nn;
+        const e=err();
+        if(e<cur-1e-9){cur=e;moved=true;}else{credit(s.x,nn,-1);credit(s.x,prev,1);s.n=prev;}
+      });
+    });
+  }
+  const out={};slots.forEach(function(s){(out[s.id]=out[s.id]||{})[s.i]=s.n;});
+  SPCACHE.k=key;SPCACHE.v=out;
+  return out;
+}
 function buildWorkout(ctx,who,rec){
   const exm=exMap(ctx),type=rec.type||'fullA',pr=getPreset(ctx,type)||defaultPreset(ctx,'fullA');
   const boost=(ctx.boost&&ctx.boost[who])||0;
   const out={title:pr.name,type:type,kind:'gym',mins:rec.mins,exercises:[],notes:[]};
-  pr.exercises.forEach(function(pe){
+  const plan=DEF_PRESETS.indexOf(type)>=0?setPlan(ctx,who):null;
+  pr.exercises.forEach(function(pe,i){
     const ex=exm[pe.ex];if(!ex)return;
-    out.exercises.push({ex:ex,sets:+pe.sets||3,lo:+pe.lo||8,hi:+pe.hi||+pe.lo||12});
+    let n=+pe.sets||3;
+    if(plan&&plan[type]&&plan[type][i]!=null)n=plan[type][i];
+    out.exercises.push({ex:ex,sets:n,lo:+pe.lo||8,hi:+pe.hi||+pe.lo||12});
   });
   out.exercises.forEach(function(e){
     e.load=suggestLoad(ctx,who,e.ex,e.lo+1);
@@ -1333,7 +1370,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v7.35';
+const APP_V='v7.36';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -2013,14 +2050,17 @@ function pSteps(who){
     +'<div class="small muted">'+(pick?esc(pick.long):range)+'</div></div>'+barChart(bars,sel)+'</div>';
   return h;
 }
-function goalFor(who){return who==='julian'?75:0;}
+function goalFor(who){return who==='julian'?75:who==='viv'?50:0;}
+function goalUp(who){return who==='julian';}
 // where the weight trend meets the goal, if it keeps moving the way it has
 function reachText(who,tr){
   const g=goalFor(who);if(!g)return null;
-  if(tr.trend>=g-.2)return 'Reached';
+  const up=goalUp(who);
+  if(up?tr.trend>=g-.2:tr.trend<=g+.2)return 'Reached';
   if(tr.perWeek==null)return '–';
-  if(tr.perWeek<.05)return 'Not rising';
-  const wk=(g-tr.trend)/tr.perWeek;if(wk>104)return '2+ years';
+  const wk=(g-tr.trend)/(tr.perWeek||1e-9);
+  if(Math.abs(tr.perWeek)<.05||wk<=0)return up?'Not rising':'Not falling';
+  if(wk>104)return '2+ years';
   const d=parseISO(addDays(tr.date,Math.round(wk*7)));
   return '~'+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()]+' '+d.getUTCFullYear();
 }
@@ -2030,7 +2070,7 @@ function pWeight(who,c){
   // the box starts at this person's last weight, so + and − move from there
   if(S.wtFor!==who||S.wt==null||S.wt===''){S.wt=tr?tr.last:(S.profiles[who].bw||'');S.wtFor=who;}
   let h='<div class="card stack"><div class="label">Daily weigh-in</div><div class="two" style="grid-template-columns:1fr auto"><div class="stp"><div class="in"><button type="button" data-act="step" data-path="wt" data-d="-0.1" aria-label="Less">−</button><label class="kg"><input inputmode="decimal" data-bind="wt" value="'+esc(S.wt)+'" style="width:'+wtCh(S.wt)+'ch" aria-label="Weight in kg"><i>kg</i></label><button type="button" data-act="step" data-path="wt" data-d="0.1" aria-label="More">+</button></div></div><button class="btn" data-act="save-weight" style="height:48px;padding:0 20px">Save</button></div></div>';
-  if(!tr)return h+'<div class="note">Weigh in once a week, first thing in the morning is steadiest. The trend (not a single day) is what the Kitchen Table will use for portion sizes later.</div>';
+  if(!tr)return h+'<div class="note">Weigh in first thing in the morning, it is steadiest. The trend (not a single day) is what the Kitchen Table will use for portion sizes later.</div>';
   const ser=tr.series;
   const g=goalFor(who),when=reachText(who,tr),pw=tr.perWeek==null?'–':(tr.perWeek>0?'+':'')+tr.perWeek;
   h+='<div class="card stack">'+lineChart(inRange(ser).map(function(p){return {iso:p.iso,v:p.v};}),{trend:inRange(ser).map(function(p){return {iso:p.iso,v:p.t};}),label:'Body weight',goal:g,fmt:function(v){return v.toFixed(1);}})+rangeBar()
