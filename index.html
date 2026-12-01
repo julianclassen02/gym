@@ -1389,7 +1389,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v7.48';
+const APP_V='v7.51';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1634,6 +1634,7 @@ function icsApply(text){
     if(ex&&ex.edited)return;
     const off=/^\s*standby\s*$/i.test(it.title)||/holiday/i.test(it.title);
     const jul={state:off?'off':'work',leave:'',ret:'',food:false,title:it.title,src:'ics'};
+    if(ex&&ex.charge)jul.charge=ex.charge;
     if(ex&&ex.src==='ics'&&ex.state===jul.state&&ex.title===jul.title&&!ex.leave&&!ex.ret)return;
     putShift(it.date,jul,sh.viv||null);n++;
   });
@@ -2226,12 +2227,21 @@ function shiftOf(iso){
   if(j.state==='work'&&j.leave&&j.ret){
     const a=j.leave.split(':'),b=j.ret.split(':');let m=(+b[0]*60+(+b[1]))-(+a[0]*60+(+a[1]));if(m<0)m+=1440;hrs=m/60;
   }
-  return {title:sh.julian.title||'Shift',leave:j.leave||'',ret:j.ret||'',state:j.state,hrs:hrs};
+  return {title:sh.julian.title||'Shift',leave:j.leave||'',ret:j.ret||'',state:j.state,hrs:hrs,ch:sh.julian.charge==='h'||sh.julian.charge==='n'?sh.julian.charge:'f'};
 }
 function shiftStats(from,to){
-  let n=0,h=0;
-  for(let d=from;d<=to;d=addDays(d,1)){const x=shiftOf(d);if(x){n++;if(x.hrs)h+=x.hrs;}}
-  return {n:n,h:Math.round(h*10)/10};
+  let n=0;
+  for(let d=from;d<=to;d=addDays(d,1)){const x=shiftOf(d);if(x)n+=x.ch==='h'?0.5:x.ch==='n'?0:1;}
+  return {n:n};
+}
+function chStyle(k,sel){
+  const g='var(--accent)';
+  let st='width:34px;height:34px;border-radius:10px;border:2px solid '+g+';padding:0;';
+  if(k==='f')st+='background:'+g+';';
+  else if(k==='h')st+='background:repeating-linear-gradient(135deg,'+g+' 0 4px,transparent 4px 8px);';
+  else st+='background:transparent;';
+  if(sel)st+='box-shadow:0 0 0 2px var(--paper),0 0 0 4px '+g+';';
+  return st;
 }
 function shiftsBody(c){
   const t=today(),tp=parseISO(t),sv=c.sv||(c.sv={y:tp.getUTCFullYear(),m:tp.getUTCMonth()});
@@ -2245,14 +2255,15 @@ function shiftsBody(c){
     +cells.map(function(iso){
       if(!iso)return '<span></span>';
       const x=iso>=SH_START+'-01'?shiftOf(iso):null;
-      const st='height:42px;display:flex;align-items:center;justify-content:center;border-radius:12px;font-size:15px;'+(x?'background:var(--accent);color:var(--accent-ink);font-weight:600':'')+(iso===t&&!x?';box-shadow:inset 0 0 0 1.5px var(--accent)':'')+(x&&sv.sel===iso?';box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--accent)':'');
+      const cs=!x?'':x.ch==='n'?'background:transparent;box-shadow:inset 0 0 0 2px var(--accent);color:var(--accent);font-weight:600':x.ch==='h'?'background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--accent) 40%,transparent) 0 4px,transparent 4px 8px);box-shadow:inset 0 0 0 2px var(--accent);color:var(--accent);font-weight:700':'background:var(--accent);color:var(--accent-ink);font-weight:600';
+      const st='height:42px;display:flex;align-items:center;justify-content:center;border-radius:12px;font-size:15px;'+cs+(iso===t&&!x?';box-shadow:inset 0 0 0 1.5px var(--accent)':'')+(x&&sv.sel===iso?';box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--accent)':'');
       return x?'<button data-act="shv-day" data-d="'+iso+'" style="'+st+';border:0;padding:0" aria-label="'+esc(fmtDate(iso)+', '+x.title)+'">'+(+iso.slice(8))+'</button>':'<span style="'+st+'">'+(+iso.slice(8))+'</span>';
     }).join('')+'</div></div>';
   const pk=sv.sel&&sv.sel.slice(0,7)===y+'-'+mm?shiftOf(sv.sel):null;
-  if(pk)h+='<div class="card" style="padding:0 14px"><div class="setrow" style="grid-template-columns:78px 1fr auto"><span class="small muted">'+fmtDate(sv.sel)+'</span><b>'+esc(pk.title)+'</b><span class="small muted">'+(pk.leave&&pk.ret?pk.leave+' – '+pk.ret:'')+'</span></div></div>';
-  const ms=shiftStats(y+'-'+mm+'-01',y+'-'+mm+'-'+('0'+new Date(Date.UTC(y,m+1,0)).getUTCDate()).slice(-2)),ys=shiftStats(Math.max(y,2026)+'-'+(y===2026?'09':'01')+'-01',y+'-12-31');
-  const row=function(a,s){return '<div class="setrow" style="grid-template-columns:1fr auto"><b>'+a+'</b><span>'+s.n+' shift'+(s.n===1?'':'s')+'</span></div>';};
-  h+='<div class="card" style="padding:0 14px">'+row(MLONG[m],ms)+row(String(y),ys)+'</div>';
+  if(pk)h+='<div class="card" style="padding:0 14px"><div class="setrow" style="grid-template-columns:1fr auto"><b style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(pk.title)+'</b><span style="display:flex;gap:10px;margin-left:12px">'+['f','h','n'].map(function(k){return '<button data-act="shv-chg" data-d="'+sv.sel+'" data-v="'+k+'" style="'+chStyle(k,pk.ch===k)+'" aria-label="'+({f:'Full',h:'Half',n:'None'})[k]+'" aria-pressed="'+(pk.ch===k)+'"></button>';}).join('')+'</span></div></div>';
+  const ms=shiftStats(y+'-'+mm+'-01',y+'-'+mm+'-'+('0'+new Date(Date.UTC(y,m+1,0)).getUTCDate()).slice(-2));
+  const nn=ms.n%1?ms.n.toFixed(1):String(ms.n);
+  h+='<div class="card" style="padding:0 14px"><div class="setrow" style="grid-template-columns:1fr auto"><b>'+MLONG[m]+'</b><span>'+nn+' shift'+(ms.n===1?'':'s')+'</span></div></div>';
   return '<div class="stack">'+h+'</div>';
 }
 function openShifts(){
@@ -2379,6 +2390,7 @@ function saveDay(c){
       for(let x=addDays(iso,1);x<d.vback&&x<=addDays(iso,30);x=addDays(x,1)){const ex=S.shifts[x]||{};extra.push([x,ex.julian||null,d.hotel==='yes'?{type:'away',hotel:true}:{type:'away'}]);}
     }
   }
+  if(c.who==='julian'&&old.julian&&old.julian.charge&&julian&&julian.state!=='off')julian.charge=old.julian.charge;
   putShift(iso,julian,viv);
   extra.forEach(function(e){putShift(e[0],e[1],e[2]);});
   closeSheet(c.ov);render(true);toast('Saved');
@@ -2954,6 +2966,11 @@ const ACT={
     const c=el.closest('.overlay')._ctx,sv=c.sv,d=+el.dataset.d,tp=parseISO(today());
     const n=d===0?tp.getUTCFullYear()*12+tp.getUTCMonth():sv.y*12+sv.m+d;
     sv.y=Math.floor(n/12);sv.m=n%12;sv.sel=null;c.render();
+  },
+  'shv-chg':function(el){
+    const c=el.closest('.overlay')._ctx,d=el.dataset.d,v=el.dataset.v,sh=S.shifts[d];if(!sh||!sh.julian)return;
+    const j=Object.assign({},sh.julian);if(v==='f')delete j.charge;else j.charge=v;
+    putShift(d,j,sh.viv||null);c.render();
   },
   'shv-day':function(el){const c=el.closest('.overlay')._ctx;c.sv.sel=c.sv.sel===el.dataset.d?null:el.dataset.d;c.render();},
   'sync-now':function(){syRun();toast('Syncing…');},
