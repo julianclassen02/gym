@@ -1287,7 +1287,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.9';
+const APP_V='v8.11';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -1704,6 +1704,7 @@ const layer=document.getElementById('layer');
 let toastT=null;
 function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(function(){t.hidden=true;},3000);}
 function who2cls(w){return PEOPLE.indexOf(w)%2===0?'j':'v';}
+function verTag(){return '<p class="small muted" style="position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);text-align:center;margin:0">App version '+APP_V+'</p>';}
 function pill(t,c){return '<span class="pill '+(c||'')+'">'+esc(t)+'</span>';}
 function seg(path,opts,cur,cls,act){return '<div class="seg '+(cls||'')+'" role="group">'+opts.map(function(o){return '<button data-act="'+(act||'segset')+'" data-path="'+path+'" data-val="'+o[0]+'" aria-pressed="'+(String(cur)===String(o[0]))+'">'+o[1]+'</button>';}).join('')+'</div>';}
 function whoChips(cur,act,withBoth){
@@ -1728,11 +1729,11 @@ function render(keep){syncBw();sweepFinished();
   const st=keep?view.scrollTop:0;
   if(!SY.token||!me()||!S.profiles[me()]||!S.profiles[me()].cal){
     tabs.classList.add('hide');$('#ttl').textContent='Gym';$('#sub').textContent='';$('#topact').innerHTML='';
-    view.innerHTML=SY.token?vOnboard():vAuth();view.scrollTop=0;return;
+    view.innerHTML=(SY.token?vOnboard():vAuth())+verTag();view.scrollTop=0;return;
   }
   if(OB.showCode){
     tabs.classList.add('hide');$('#ttl').textContent='Gym';$('#sub').textContent='';$('#topact').innerHTML='';
-    view.innerHTML=vCode();view.scrollTop=0;return;
+    view.innerHTML=vCode()+verTag();view.scrollTop=0;return;
   }
   tabs.classList.remove('hide');
   $$('.tab').forEach(function(b){b.setAttribute('aria-current',b.dataset.tab===S.tab?'page':'false');});
