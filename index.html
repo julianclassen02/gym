@@ -1389,7 +1389,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v7.53';
+const APP_V='v7.54';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -2222,7 +2222,8 @@ function settingsBody(){
 const SH_START='2026-09';
 function shiftOf(iso){
   const sh=S.shifts[iso];if(!sh||!sh.julian)return null;
-  const j=jEff(S,iso);if(!j||j.state==='off')return null;
+  const sb=sh.julian.state==='off'&&/^\s*standby\s*$/i.test(sh.julian.title||'');
+  const j=jEff(S,iso);if(!j||(j.state==='off'&&!sb))return null;
   let hrs=null;
   if(j.state==='work'&&j.leave&&j.ret){
     const a=j.leave.split(':'),b=j.ret.split(':');let m=(+b[0]*60+(+b[1]))-(+a[0]*60+(+a[1]));if(m<0)m+=1440;hrs=m/60;
