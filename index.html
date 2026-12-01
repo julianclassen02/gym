@@ -385,6 +385,8 @@ div.rec.ro{cursor:default;pointer-events:none}
 .chart{max-height:max(90px,calc(100dvh - 640px))}
 @media(max-height:720px){.bar{padding:3px 0}}
 
+.stick{position:sticky;top:0;z-index:4;background:var(--paper);padding:6px 0;margin:-6px 0 -6px}
+
 </style>
 </head>
 <body>
@@ -1325,7 +1327,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v7.31';
+const APP_V='v7.32';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -2046,7 +2048,7 @@ function woItems(){
   }).join('');
 }
 function vWorkouts(){
-  let h='<div class="stack" style="padding-bottom:84px"><input id="wo-q" class="inp" data-wq="1" type="search" placeholder="Search workouts" aria-label="Search workouts" value="'+esc(S.woq||'')+'" autocapitalize="off" autocorrect="off">';
+  let h='<div class="stack" style="padding-bottom:84px"><div class="stick"><input id="wo-q" class="inp" data-wq="1" type="search" placeholder="Search workouts" aria-label="Search workouts" value="'+esc(S.woq||'')+'" autocapitalize="off" autocorrect="off"></div>';
   h+='<div class="stack" id="wo-list">'+woItems()+'</div>';
   h+='</div>';
   return h+'<button class="fab" data-act="new-preset" aria-label="New workout">+</button>';
