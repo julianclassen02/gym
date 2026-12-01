@@ -1391,7 +1391,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v7.41';
+const APP_V='v7.42';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -2169,7 +2169,9 @@ function openSheet(o){
   ov._ctx=Object.assign({ov:ov,d:{}},o.ctx||{});ov._o=o;
   ov._ctx.render=function(){
     const c=ov._ctx,b=ov.querySelector('.sheet-body'),st=b.scrollTop;
+    const op=Array.prototype.map.call(b.querySelectorAll('details'),function(d){return d.open;});
     b.innerHTML=o.body(c);b.scrollTop=st;
+    b.querySelectorAll('details').forEach(function(d,i){if(op[i])d.open=true;});
     const f=ov.querySelector('.sheet-foot'),fh=o.foot?o.foot(c):'';f.innerHTML=fh;f.hidden=!fh;
   };
   layer.appendChild(ov);ov._ctx.render();return ov;
