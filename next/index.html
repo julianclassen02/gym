@@ -1287,7 +1287,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.0';
+const APP_V='v8.1';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -2291,7 +2291,7 @@ function segBtns(act,opts,cur){
 }
 function vAuth(){
   const up=AU.mode==='up';
-  let h='<div class="welcome"><h2>Gym</h2>';
+  let h='<div class="welcome">';
   h+='<div class="field"><input class="inp" id="au-user" placeholder="Username" aria-label="Username" autocapitalize="off" autocorrect="off" autocomplete="username" value="'+esc(AU.user)+'"></div>';
   h+='<div class="field"><input class="inp" id="au-pw" type="password" placeholder="Password" aria-label="Password" autocomplete="'+(up?'new-password':'current-password')+'" value="'+esc(AU.pw)+'"></div>';
   if(up){
@@ -2305,7 +2305,7 @@ function vAuth(){
   return h;
 }
 function vOnboard(){
-  let h='<div class="welcome"><h2>Your profile</h2>';
+  let h='<div class="welcome">';
   h+='<div class="field"><input class="inp" id="ob-name" placeholder="Name" aria-label="Name" value="'+esc(OB.name)+'"></div>';
   h+=segBtns('ob-sex',[['m','Male'],['f','Female'],['o','Other']],OB.sex);
   h+='<div class="field"><input class="inp" id="ob-bw" inputmode="decimal" placeholder="Weight (kg)" aria-label="Weight in kg" value="'+esc(OB.bw)+'"></div>';
