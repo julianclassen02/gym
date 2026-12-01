@@ -1281,11 +1281,7 @@ function loadLocal(){
   S.logDate=today();
 }
 // If Kitchen Table lives on this phone and gym isn't connected to the shared database, read its local copy of the shifts.
-function loadKTLocal(){
-  if(SY.cfg)return;
-  const raw=lsGet('kt-data');if(!raw)return;
-  try{const d=JSON.parse(raw);if(d.shifts&&Object.keys(d.shifts).length){S.shifts=d.shifts;}if(d.settings)S.settings=mergeShared(d.settings);}catch(e){}
-}
+function loadKTLocal(){}
 // One-off: weigh-ins from January, added only where that date is empty
 const SEED_W={
   julian:{'2026-01-08':68.3,'2026-01-13':68.7,'2026-01-17':67.8,'2026-01-27':68.1,'2026-02-02':68.7,'2026-02-08':68.4,'2026-02-22':69.05,'2026-03-01':68.6,'2026-03-12':67.7,'2026-04-05':67.3,'2026-04-20':68.15,'2026-09-26':67.5},
@@ -1393,7 +1389,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v7.43';
+const APP_V='v7.44';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -1430,6 +1426,8 @@ function syItems(){
     if(Object.keys(S.steps[w]||{}).length)o['s:'+w]=S.steps[w];   // written by the Health Shortcut, read-only here
     Object.keys(S.logs[w]).forEach(function(d){o['l:'+w+':'+d]=S.logs[w][d];});
   });
+  Object.keys(S.shifts).forEach(function(d){o['sh:'+d]=S.shifts[d];});
+  if(S.settings&&JSON.stringify(S.settings)!==JSON.stringify(mergeShared(null)))o.shared=S.settings;
   if(Object.keys(S.sched).length)o.sched=S.sched;
   if(Object.keys(S.presets).length)o.presets=S.presets;
   if(Object.keys(S.ideas).length)o.ideas=S.ideas;
@@ -1438,6 +1436,8 @@ function syItems(){
   return o;
 }
 function syApply(k,v){
+  if(k==='shared'){S.settings=mergeShared(v);return;}
+  if(k.slice(0,3)==='sh:'){S.shifts[k.slice(3)]=v;return;}
   if(k==='sched')S.sched=v||{};
   else if(k==='presets')S.presets=v||{};
   else if(k==='ideas')S.ideas=v||{};
@@ -1453,6 +1453,7 @@ function syApply(k,v){
   }
 }
 function syRemove(k){
+  if(k.slice(0,3)==='sh:'){delete S.shifts[k.slice(3)];return;}
   const p=k.split(':');
   if(PEOPLE.indexOf(p[1])<0)return;
   if(p[0]==='l')delete S.logs[p[1]][p[2]];
@@ -1486,24 +1487,7 @@ async function ktPut(date,doc){
   else await syReq('kt_docs?household=eq.'+encodeURIComponent(c.code)+'&k=eq.s:'+date,{method:'DELETE'});
 }
 // shifts + shared settings (read from Kitchen Table; edits made here are written back in the same shape)
-async function ktPull(){
-  const code=encodeURIComponent(SY.cfg.code);
-  for(const d of Object.keys(S.shiftPending)){
-    try{await ktPut(d,S.shiftPending[d]);delete S.shiftPending[d];}catch(e){}
-  }
-  let a,b;
-  try{
-    a=await syReq('kt_docs?select=k,data&household=eq.'+code+'&k=like.s:*&limit=5000');
-    b=await syReq('kt_docs?select=k,data&household=eq.'+code+'&k=eq.settings');
-    SY.ktErr='';
-  }catch(e){SY.ktErr=String(e.message||e);return false;}
-  const next={};a.forEach(function(r){next[r.k.slice(2)]=r.data;});
-  Object.keys(S.shiftPending).forEach(function(d){if(S.shiftPending[d])next[d]=S.shiftPending[d];else delete next[d];});
-  const before=syH([S.shifts,S.settings]);
-  S.shifts=next;
-  if(b.length)S.settings=mergeShared(b[0].data);
-  return syH([S.shifts,S.settings])!==before;
-}
+async function ktPull(){SY.ktErr='';return false;}
 async function syRun(){
   if(!SY.cfg)return;
   if(SY.busy){SY.again=true;return;}
@@ -1595,11 +1579,95 @@ function syHealth(){
   if(/^error/.test(SY.status))return 'wait';
   return SY.status==='ok'?'ok':'wait';
 }
+
+// ---- calendar import: Julian's shifts straight from his company calendar feed ----
+function icsDate(v){
+  const m=/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/.exec(v);
+  if(!m)return null;
+  if(m[7]){
+    const dt=new Date(Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0))),o={};
+    new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(dt).forEach(function(q){o[q.type]=q.value;});
+    return {date:o.year+'-'+o.month+'-'+o.day,time:o.hour+':'+o.minute};
+  }
+  return {date:m[1]+'-'+m[2]+'-'+m[3],time:m[4]?m[4]+':'+m[5]:null};
+}
+function parseICS(text){
+  const lines=String(text).replace(/^﻿/,'').replace(/\r\n?/g,'\n').replace(/\n[ \t]/g,'').split('\n').map(function(l){return l.trim();});
+  const evs=[];let cur=null;
+  lines.forEach(function(ln){
+    if(/^BEGIN:VEVENT$/i.test(ln)){cur={};return;}
+    if(/^END:VEVENT$/i.test(ln)){if(cur)evs.push(cur);cur=null;return;}
+    if(!cur)return;
+    const i=ln.indexOf(':');if(i<0)return;
+    const name=ln.slice(0,i).split(';')[0].toUpperCase(),val=ln.slice(i+1).trim();
+    if(name==='SUMMARY')cur.title=val.replace(/\\,/g,',').replace(/\\n/g,' ').replace(/\;/g,';');
+    else if(name==='DTSTART')cur.s=val;else if(name==='DTEND')cur.e=val;else if(name==='STATUS')cur.status=val;
+  });
+  const by={};
+  evs.forEach(function(ev){
+    if(!ev.s||ev.status==='CANCELLED')return;
+    const sd=icsDate(ev.s);if(!sd)return;
+    const ed=ev.e?icsDate(ev.e):null;
+    let last=sd.date;
+    if(ed){if(!sd.time&&!ed.time)last=addDays(ed.date,-1);else last=(ed.time==='00:00')?addDays(ed.date,-1):ed.date;}
+    if(last<sd.date)last=sd.date;
+    let d=sd.date,n=0;
+    while(d<=last&&n<60){const o=by[d]||(by[d]={date:d,titles:[]});if(ev.title&&o.titles.indexOf(ev.title)<0)o.titles.push(ev.title);d=addDays(d,1);n++;}
+  });
+  return Object.keys(by).sort().map(function(k){return {date:k,title:by[k].titles.join(' / ')};});
+}
+async function icsFetch(url){
+  let base=SY.cfg.url;try{base=new URL(SY.cfg.url).origin;}catch(e){}
+  const r=await fetch(base+'/functions/v1/gym-ics',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+SY.cfg.key,apikey:SY.cfg.key},body:JSON.stringify({url:url})});
+  const j=await r.json().catch(function(){return {};});
+  if(!r.ok||!j.text)throw new Error(String(j.error||r.status));
+  if(!/BEGIN:VCALENDAR/i.test(j.text))throw new Error('not_calendar');
+  return j.text;
+}
+function icsApply(text){
+  const items=parseICS(text),from=addDays(todayISO(),-7),seen={};
+  let n=0;
+  items.forEach(function(it){seen[it.date]=true;});
+  items.forEach(function(it){
+    if(it.date<from||/^\s*birthday\s*$/i.test(it.title))return;
+    const sh=S.shifts[it.date]||{},ex=sh.julian;
+    if(ex&&ex.edited)return;
+    const off=/^\s*standby\s*$/i.test(it.title)||/holiday/i.test(it.title);
+    const jul={state:off?'off':'work',leave:'',ret:'',food:false,title:it.title,src:'ics'};
+    if(ex&&ex.src==='ics'&&ex.state===jul.state&&ex.title===jul.title&&!ex.leave&&!ex.ret)return;
+    putShift(it.date,jul,sh.viv||null);n++;
+  });
+  Object.keys(S.shifts).forEach(function(d){
+    const sh=S.shifts[d];
+    if(d>=todayISO()&&!seen[d]&&sh.julian&&sh.julian.src==='ics'&&!sh.julian.edited){putShift(d,null,sh.viv||null);n++;}
+  });
+  return {found:items.length,changed:n};
+}
+async function icsImport(url,quiet){
+  if(!SY.cfg){if(!quiet)toast('Connect sync first.');return false;}
+  try{
+    const t=await icsFetch(url);
+    const r=icsApply(t);
+    lsSet('gym-ics',url);lsSet('gym-ics-at',String(Date.now()));
+    if(r.changed){render(true);}
+    if(!quiet)toast(r.found?r.found+' shift days read, '+r.changed+' updated':'No events found in that calendar');
+    return true;
+  }catch(e){
+    if(!quiet)toast(/host_not_allowed/.test(e.message)?'That calendar address isn’t supported':/not_calendar/.test(e.message)?'That link isn’t a calendar':'Couldn’t read the calendar');
+    return false;
+  }
+}
+function icsRefresh(){
+  const u=lsGet('gym-ics');if(!u||!SY.cfg)return;
+  if(Date.now()-Number(lsGet('gym-ics-at')||0)<3600e3)return;
+  lsSet('gym-ics-at',String(Date.now()));
+  icsImport(u,true);
+}
 let syTimersOn=false;
 function syTimers(){
   if(syTimersOn)return;syTimersOn=true;
   setInterval(function(){if(!document.hidden)syRun();},20000);
-  document.addEventListener('visibilitychange',function(){if(!document.hidden)syRun();});
+  document.addEventListener('visibilitychange',function(){if(!document.hidden){syRun();icsRefresh();}});
   window.addEventListener('online',syRun);
 }
 function syStart(){
@@ -1609,7 +1677,7 @@ function syStart(){
     try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}}
   loadKTLocal();
   if(!SY.cfg)return;
-  syTimers();syRun();
+  syTimers();syRun();setTimeout(icsRefresh,4000);
 }
 
 // ---- phone reminders (web push, sent by the gym-reminders function) ----
@@ -1623,12 +1691,12 @@ function pushStatus(){
   if(Notification.permission==='denied')return 'Blocked in iPhone Settings';
   return lsGet('gym-push')==='1'&&Notification.permission==='granted'?'On for '+PN[me()]:'Off on this phone';
 }
-// ---- shifts: write back in Kitchen Table's shape so both apps stay in step ----
+// ---- shifts: kept in the gym app's own synced data ----
 function putShift(date,julian,viv){
   const doc={date:date};if(julian)doc.julian=julian;if(viv)doc.viv=viv;
   const empty=(!julian||(julian.state==='off'&&!julian.title))&&!viv;
-  if(empty){delete S.shifts[date];S.shiftPending[date]=null;}
-  else{S.shifts[date]=doc;S.shiftPending[date]=doc;}
+  if(empty)delete S.shifts[date];
+  else S.shifts[date]=doc;
   persistLocal();
   if(SY.cfg)syKick();
 }
@@ -1722,9 +1790,9 @@ function vWeek(){
   const base=weekBase(),c=CX(),W=planWeek(S,c,base),t=today(),m=me();
   let h='<div class="stack">';
   if(SY.cfg&&syHealth()==='fix')h+='<div class="banner"><b>Sync is not working yet.</b> Your data is safe on this phone. <button class="btn sm" data-act="settings">Open settings</button></div>';
-  if(!SY.cfg&&!Object.keys(S.shifts).length)h+='<div class="banner info"><b>No shifts yet.</b> Open Kitchen Table once on this phone and they appear here, or tap a name on any day to add them.</div>';
+  if(!SY.cfg&&!Object.keys(S.shifts).length)h+='<div class="banner info"><b>No shifts yet.</b> Add your calendar link in Settings, or tap a name on any day to add them.</div>';
   const anyJ=W.days.some(function(d){return S.shifts[d]&&S.shifts[d].julian;});
-  if(Object.keys(S.shifts).length&&!anyJ)h+='<div class="banner">No shifts for Julian this week, so he is treated as free. Import them in Kitchen Table, or tap a name to add.</div>';
+  if(Object.keys(S.shifts).length&&!anyJ)h+='<div class="banner">No shifts for Julian this week, so he is treated as free. Add your calendar link in Settings, or tap a name to add.</div>';
   if(weighDue(m)&&S.profiles[m].cal)h+='<div class="banner info"><b>Weekly weigh-in</b> is due. <button class="btn sm soft" data-act="weigh" style="margin-top:6px">Add weight</button></div>';
   const labelRange=fmtShort(base)+' – '+fmtShort(addDays(base,6));
   h+='<div class="wknav"><button class="icon-btn" data-act="wk" data-d="-1" aria-label="Previous week"'+(S.weekOff<=wkMin()?' disabled style="opacity:.3"':'')+'>‹</button><button class="wk-mid" data-act="this-week"><b>'+labelRange+'</b><span>'+(S.weekOff===0?'This week':S.weekOff===1?'Next week':S.weekOff===-1?'Last week':(S.weekOff>0?S.weekOff+' weeks ahead':-S.weekOff+' weeks ago'))+'</span></button><button class="icon-btn" data-act="wk" data-d="1" aria-label="Next week">›</button></div>';
@@ -2143,6 +2211,7 @@ function settingsBody(){
   }
   if(hl!=='ok'&&/^error/.test(SY.status||''))h+='<span class="small muted" style="overflow-wrap:anywhere">Details: '+esc(SY.status.slice(0,160))+(SY.ktErr?' · shifts: '+esc(SY.ktErr.slice(0,80)):'')+'</span>';
   h+='<div class="srow synrow"><input id="sy-link" class="inp" placeholder="Enter setup link" aria-label="Setup link" autocapitalize="off" autocorrect="off"><button class="btn sm" data-act="sync-save">Sync</button></div>';
+  if(w==='julian')h+='<div class="srow synrow"><input id="ics-link" class="inp" placeholder="Enter calendar link" aria-label="Calendar link" autocapitalize="off" autocorrect="off"><button class="btn sm" data-act="ics-save">Import</button></div>';
   h+='<div class="srow"><span>Reminders</span><button class="sw" data-act="push-toggle" role="switch" aria-checked="'+pushOn()+'" aria-label="Reminders"></button></div>';
   h+='<div class="srow"><span>User</span>'+seg('me',PEOPLE.map(function(w){return [w,PN[w]];}),me(),'roomy','segme')+'</div>';
   h+='</div>';
@@ -2239,7 +2308,7 @@ function openDay(iso,who){
         if(d.vt==='custom')h+='<div class="two"><div class="field"><label for="d-vs">Starts</label><input id="d-vs" type="time" data-bind="vs" value="'+esc(d.vs)+'"></div><div class="field"><label for="d-ve">Finishes</label><input id="d-ve" type="time" data-bind="ve" value="'+esc(d.ve)+'"></div></div>';
         h+='</div>';
       }
-      return h+'<span class="small muted">Saved to the shared shifts, so Kitchen Table and both phones see the same day.</span>';
+      return h+'<span class="small muted">Saved, and shared with both phones.</span>';
     },
     foot:function(){return '<button class="btn ghost" data-act="close">Cancel</button><button class="btn" data-act="save-day">Save</button>';}});
 }
@@ -2833,6 +2902,11 @@ const ACT={
     const c=syFromLink(lk);if(!c){toast('That link does not look like a setup link');return;}
     lsSet('gym-sync',JSON.stringify(c));SY.cfg=c;SY.auth=null;SY.base={};lsDel('gym-sync-base');SY.status='';SY.tableMissing=false;SY.ktFrom=false;
     syTimers();syRun();render(true);toast('Connecting…');
+  },
+  'ics-save':function(){
+    const el=$('#ics-link'),v=((el&&el.value)||lsGet('gym-ics')||'').trim();
+    if(!v){toast('Enter the calendar link');return;}
+    toast('Reading calendar…');icsImport(v.replace(/^webcal:/i,'https:'),false);
   },
   'sync-now':function(){syRun();toast('Syncing…');},
   'sync-off':function(){lsDel('gym-sync');lsDel('gym-sync-base');SY.cfg=null;SY.base={};clearTimeout(SY.timer);render(true);toast('Disconnected. Data stays on this device.');},
