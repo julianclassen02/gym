@@ -1287,7 +1287,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.2';
+const APP_V='v8.3';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -1953,8 +1953,10 @@ function barRow(name,actual,target){
 }
 function vProgress(){
   S.who=me();
-  const who=S.who,c=CX();
-  let h='<div class="stack">'+seg('ptab',[['cal','Sessions'],['sets','Sets'],['weight','Weight'],['strength','Strength']],S.ptab,'','segp');
+  const who=(S.pv&&PEOPLE.indexOf(S.pv)>=0)?S.pv:me(),c=CX();
+  let h='<div class="stack">';
+  if(PEOPLE.length>1)h+='<div class="seg" role="group">'+PEOPLE.map(function(w){return '<button data-act="pview" data-val="'+w+'" aria-pressed="'+(who===w)+'">'+esc(PN[w])+'</button>';}).join('')+'</div>';
+  h+=seg('ptab',[['cal','Sessions'],['sets','Sets'],['weight','Weight'],['strength','Strength']],S.ptab,'','segp');
   h+=({sets:pSets,strength:pStrength,weight:pWeight,cal:pCal}[S.ptab]||pCal)(who,c);
   return h+'</div>';
 }
@@ -2137,8 +2139,8 @@ function pWeight(who,c){
   const tr=weightTrend(who);
   // the box starts at this person's last weight, so + and − move from there
   if(S.wtFor!==who||S.wt==null||S.wt===''){S.wt=tr?tr.last:(S.profiles[who].bw||'');S.wtFor=who;}
-  let h='<div class="card stack"><div class="label">Daily weigh-in</div><div class="two" style="grid-template-columns:1fr auto"><div class="stp"><div class="in"><button type="button" data-act="step" data-path="wt" data-d="-0.1" aria-label="Less">−</button><label class="kg"><input inputmode="decimal" data-bind="wt" value="'+esc(wtTxt(S.wt))+'" style="width:'+wtCh(wtTxt(S.wt))+'ch" aria-label="Weight in kg"><i>kg</i></label><button type="button" data-act="step" data-path="wt" data-d="0.1" aria-label="More">+</button></div></div><button class="btn" data-act="save-weight" style="height:48px;padding:0 20px">Save</button></div></div>';
-  if(!tr)return h+'<div class="note">Weigh in first thing in the morning, it is steadiest. The trend (not a single day) is what the Kitchen Table will use for portion sizes later.</div>';
+  let h=(who!==me())?'':'<div class="card stack"><div class="label">Daily weigh-in</div><div class="two" style="grid-template-columns:1fr auto"><div class="stp"><div class="in"><button type="button" data-act="step" data-path="wt" data-d="-0.1" aria-label="Less">−</button><label class="kg"><input inputmode="decimal" data-bind="wt" value="'+esc(wtTxt(S.wt))+'" style="width:'+wtCh(wtTxt(S.wt))+'ch" aria-label="Weight in kg"><i>kg</i></label><button type="button" data-act="step" data-path="wt" data-d="0.1" aria-label="More">+</button></div></div><button class="btn" data-act="save-weight" style="height:48px;padding:0 20px">Save</button></div></div>';
+  if(!tr)return h;
   const ser=tr.series;
   const g=goalFor(who),when=reachText(who,tr),pw=tr.perWeek==null?'–':(tr.perWeek>0?'+':'')+tr.perWeek;
   h+='<div class="card stack">'+lineChart(inRange(ser).map(function(p){return {iso:p.iso,v:p.v};}),{trend:inRange(ser).map(function(p){return {iso:p.iso,v:p.t};}),label:'Body weight',goal:g,fmt:function(v){return v.toFixed(1);}})+rangeBar()
@@ -2188,7 +2190,7 @@ function settingsBody(){
   h+='<div class="srow synrow"><input id="ics-link" class="inp" placeholder="Enter calendar link" aria-label="Calendar link" autocapitalize="off" autocorrect="off"><button class="btn sm" data-act="ics-save">Import</button><button class="btn sm soft" data-act="shifts-open">View</button></div>';
   if(w==='julian'||w==='viv')h+='<div class="srow"><span>Reminders</span><button class="sw" data-act="push-toggle" role="switch" aria-checked="'+pushOn()+'" aria-label="Reminders"></button></div>';
   h+='<div class="srow synrow"><input id="acct-nm" class="inp" aria-label="Name" value="'+esc(PN[w])+'"><button class="btn sm" data-act="acct-name">Save</button></div>';
-  h+='<div class="srow" data-act="acct-copy" role="button" tabindex="0"><span>Home code</span><span>'+esc(SY.acct.code)+'</span></div>';
+  if(w==='julian'||w==='viv')h+='<div class="srow" data-act="acct-copy" role="button" tabindex="0"><span>Home code</span><span>'+esc(SY.acct.code)+'</span></div>';
   h+='<div class="srow"><span>'+esc((SY.acct.user&&SY.acct.user.username)||'')+'</span><button class="btn sm soft" data-act="acct-out">Sign out</button></div>';
   h+='</div>';
   if(w!=='julian'&&w!=='viv')h+='<details class="dd"><summary><span>Weekly pattern</span></summary><div class="ddb">'+patRows('ob-',patInit())+'<button class="btn sm" data-act="pat-save">Save</button></div></details>';
@@ -2322,6 +2324,7 @@ function patFrom(pat){
   return Object.keys(a).length?{a:a}:null;
 }
 const AUTH_ACT={
+  pview:function(el){S.pv=el.dataset.val;render(true);},
   'au-mode':function(el){auRead();AU.mode=el.dataset.val;AU.err='';render();},
   'au-go':async function(){
     auRead();if(AU.busy)return;
