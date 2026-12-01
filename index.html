@@ -1389,7 +1389,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v7.46';
+const APP_V='v7.47';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -2209,12 +2209,55 @@ function settingsBody(){
   }
   if(hl!=='ok'&&/^error/.test(SY.status||''))h+='<span class="small muted" style="overflow-wrap:anywhere">Details: '+esc(SY.status.slice(0,160))+(SY.ktErr?' · shifts: '+esc(SY.ktErr.slice(0,80)):'')+'</span>';
   h+='<div class="srow synrow"><input id="sy-link" class="inp" placeholder="Enter setup link" aria-label="Setup link" autocapitalize="off" autocorrect="off"><button class="btn sm" data-act="sync-save">Sync</button></div>';
-  if(w==='julian')h+='<div class="srow synrow"><input id="ics-link" class="inp" placeholder="Enter calendar link" aria-label="Calendar link" autocapitalize="off" autocorrect="off"><button class="btn sm" data-act="ics-save">Import</button></div>';
+  if(w==='julian')h+='<div class="srow synrow"><input id="ics-link" class="inp" placeholder="Enter calendar link" aria-label="Calendar link" autocapitalize="off" autocorrect="off"><button class="btn sm" data-act="ics-save">Import</button><button class="btn sm soft" data-act="shifts-open">View</button></div>';
   h+='<div class="srow"><span>Reminders</span><button class="sw" data-act="push-toggle" role="switch" aria-checked="'+pushOn()+'" aria-label="Reminders"></button></div>';
   h+='<div class="srow"><span>User</span>'+seg('me',PEOPLE.map(function(w){return [w,PN[w]];}),me(),'roomy','segme')+'</div>';
   h+='</div>';
   h+='<p class="small muted" style="text-align:center">App version '+APP_V+'</p>';
   return '<div class="stack">'+h+'</div>';
+}
+
+// ---- shifts calendar (from the work calendar, since 1 Sep 2026) ----
+const SH_START='2026-09';
+function shiftOf(iso){
+  const sh=S.shifts[iso];if(!sh||!sh.julian)return null;
+  const j=jEff(S,iso);if(!j||j.state==='off')return null;
+  let hrs=null;
+  if(j.state==='work'&&j.leave&&j.ret){
+    const a=j.leave.split(':'),b=j.ret.split(':');let m=(+b[0]*60+(+b[1]))-(+a[0]*60+(+a[1]));if(m<0)m+=1440;hrs=m/60;
+  }
+  return {title:sh.julian.title||'Shift',leave:j.leave||'',ret:j.ret||'',state:j.state,hrs:hrs};
+}
+function shiftStats(from,to){
+  let n=0,h=0;
+  for(let d=from;d<=to;d=addDays(d,1)){const x=shiftOf(d);if(x){n++;if(x.hrs)h+=x.hrs;}}
+  return {n:n,h:Math.round(h*10)/10};
+}
+function shiftsBody(c){
+  const t=today(),tp=parseISO(t),sv=c.sv||(c.sv={y:tp.getUTCFullYear(),m:tp.getUTCMonth()});
+  const keys=Object.keys(S.shifts).filter(function(k){return S.shifts[k].julian&&k.slice(0,7)>=SH_START;}).sort();
+  const last=keys.length?keys[keys.length-1]:t,lastM=Math.max(+last.slice(0,4)*12+(+last.slice(5,7)-1),tp.getUTCFullYear()*12+tp.getUTCMonth());
+  const minM=+SH_START.slice(0,4)*12+(+SH_START.slice(5,7)-1),cur=sv.y*12+sv.m;
+  const y=sv.y,m=sv.m,mm=('0'+(m+1)).slice(-2),cells=monthCells(y,m);
+  let h='<div class="wknav"><button class="icon-btn" data-act="shv-nav" data-d="-1" aria-label="Previous"'+(cur<=minM?' disabled style="opacity:.3"':'')+'>‹</button><button class="wk-mid" data-act="shv-nav" data-d="0"><b>'+MLONG[m]+' '+y+'</b></button><button class="icon-btn" data-act="shv-nav" data-d="1" aria-label="Next"'+(cur>=lastM?' disabled style="opacity:.3"':'')+'>›</button></div>';
+  h+='<div class="card"><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center">'
+    +['M','T','W','T','F','S','S'].map(function(l){return '<span class="small muted">'+l+'</span>';}).join('')
+    +cells.map(function(iso){
+      if(!iso)return '<span></span>';
+      const x=iso>=SH_START+'-01'?shiftOf(iso):null;
+      const st='height:42px;display:flex;align-items:center;justify-content:center;border-radius:12px;font-size:15px;'+(x?'background:var(--accent);color:var(--accent-ink);font-weight:600':'')+(iso===t&&!x?';box-shadow:inset 0 0 0 1.5px var(--accent)':'')+(x&&sv.sel===iso?';box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--accent)':'');
+      return x?'<button data-act="shv-day" data-d="'+iso+'" style="'+st+';border:0;padding:0" aria-label="'+esc(fmtDate(iso)+', '+x.title)+'">'+(+iso.slice(8))+'</button>':'<span style="'+st+'">'+(+iso.slice(8))+'</span>';
+    }).join('')+'</div></div>';
+  const pk=sv.sel&&sv.sel.slice(0,7)===y+'-'+mm?shiftOf(sv.sel):null;
+  if(pk)h+='<div class="card" style="padding:0 14px"><div class="setrow" style="grid-template-columns:78px 1fr auto"><span class="small muted">'+fmtDate(sv.sel)+'</span><b>'+esc(pk.title)+'</b><span class="small muted">'+(pk.leave&&pk.ret?pk.leave+' – '+pk.ret:'')+'</span></div></div>';
+  const ms=shiftStats(y+'-'+mm+'-01',y+'-'+mm+'-'+('0'+new Date(Date.UTC(y,m+1,0)).getUTCDate()).slice(-2)),ys=shiftStats(Math.max(y,2026)+'-'+(y===2026?'09':'01')+'-01',y+'-12-31');
+  const row=function(a,s){return '<div class="setrow" style="grid-template-columns:1fr auto auto;gap:18px"><b>'+a+'</b><span>'+s.n+' shift'+(s.n===1?'':'s')+'</span><span>'+s.h+' h</span></div>';};
+  h+='<div class="card" style="padding:0 14px">'+row(MLONG[m],ms)+row(String(y),ys)+'</div>';
+  return '<div class="stack">'+h+'</div>';
+}
+function openShifts(){
+  if(document.querySelector('.overlay.shifts'))return;
+  openSheet({title:'Shifts',cls:'tall',ovCls:'shifts',body:shiftsBody,foot:function(){return '<button class="btn block" data-act="close">Done</button>';}});
 }
 function openSettings(){
   if(document.querySelector('.overlay.settings'))return;
@@ -2906,6 +2949,13 @@ const ACT={
     if(!v){toast('Enter the calendar link');return;}
     toast('Reading calendar…');icsImport(v.replace(/^webcal:/i,'https:'),false);
   },
+  'shifts-open':function(){openShifts();},
+  'shv-nav':function(el){
+    const c=el.closest('.overlay')._ctx,sv=c.sv,d=+el.dataset.d,tp=parseISO(today());
+    const n=d===0?tp.getUTCFullYear()*12+tp.getUTCMonth():sv.y*12+sv.m+d;
+    sv.y=Math.floor(n/12);sv.m=n%12;sv.sel=null;c.render();
+  },
+  'shv-day':function(el){const c=el.closest('.overlay')._ctx;c.sv.sel=c.sv.sel===el.dataset.d?null:el.dataset.d;c.render();},
   'sync-now':function(){syRun();toast('Syncing…');},
   'sync-off':function(){lsDel('gym-sync');lsDel('gym-sync-base');SY.cfg=null;SY.base={};clearTimeout(SY.timer);render(true);toast('Disconnected. Data stays on this device.');},
   'sync-link':function(){const u=location.origin+location.pathname+'#kt='+btoa(unescape(encodeURIComponent(JSON.stringify(SY.cfg))));copyText(u).then(function(){toast('Link copied. Send it to Viv.');});},
