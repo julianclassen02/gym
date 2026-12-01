@@ -387,6 +387,8 @@ div.rec.ro{cursor:default;pointer-events:none}
 
 .stick{position:sticky;top:0;z-index:4;background:var(--paper);padding:6px 0;margin:-6px 0 -6px}
 
+.kpis.kw .kpi b{font-size:18px;white-space:nowrap}
+
 </style>
 </head>
 <body>
@@ -1327,7 +1329,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v7.32';
+const APP_V='v7.33';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -2009,14 +2011,14 @@ function pSteps(who){
 }
 function goalFor(who){return who==='julian'?75:0;}
 // where the weight trend meets the goal, if it keeps moving the way it has
-function goalKpis(who,tr){
-  const g=goalFor(who);if(!g)return '';
-  let when;
-  if(tr.trend>=g-.2)when='Reached';
-  else if(tr.perWeek==null)when='–';
-  else if(tr.perWeek<.05)when='Not rising';
-  else{const wk=(g-tr.trend)/tr.perWeek;when=wk>104?'2+ years':'~'+fmtShort(addDays(tr.date,Math.round(wk*7)))+' '+parseISO(addDays(tr.date,Math.round(wk*7))).getUTCFullYear();}
-  return '<div class="kpis" style="grid-template-columns:repeat(2,minmax(0,1fr));width:100%;margin-top:8px"><div class="kpi"><b>'+g+'</b><span>goal (kg)</span></div><div class="kpi"><b'+(when.charAt(0)==='~'?' class="est"':'')+'>'+when+'</b><span>reached at this rate</span></div></div>';
+function reachText(who,tr){
+  const g=goalFor(who);if(!g)return null;
+  if(tr.trend>=g-.2)return 'Reached';
+  if(tr.perWeek==null)return '–';
+  if(tr.perWeek<.05)return 'Not rising';
+  const wk=(g-tr.trend)/tr.perWeek;if(wk>104)return '2+ years';
+  const d=parseISO(addDays(tr.date,Math.round(wk*7)));
+  return '~'+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()]+' '+d.getUTCFullYear();
 }
 function pWeight(who,c){
   const tr=weightTrend(who);
@@ -2025,7 +2027,9 @@ function pWeight(who,c){
   let h='<div class="card stack"><div class="label">Daily weigh-in</div><div class="two" style="grid-template-columns:1fr auto"><div class="stp"><div class="in"><button type="button" data-act="step" data-path="wt" data-d="-0.1" aria-label="Less">−</button><span class="kg"><input inputmode="decimal" data-bind="wt" value="'+esc(S.wt)+'" aria-label="Weight in kg"><i>kg</i></span><button type="button" data-act="step" data-path="wt" data-d="0.1" aria-label="More">+</button></div></div><button class="btn" data-act="save-weight" style="height:48px;padding:0 20px">Save</button></div></div>';
   if(!tr)return h+'<div class="note">Weigh in once a week, first thing in the morning is steadiest. The trend (not a single day) is what the Kitchen Table will use for portion sizes later.</div>';
   const ser=tr.series;
-  h+='<div class="card stack">'+rangeBar()+lineChart(inRange(ser).map(function(p){return {iso:p.iso,v:p.v};}),{trend:inRange(ser).map(function(p){return {iso:p.iso,v:p.t};}),label:'Body weight',goal:goalFor(who),fmt:function(v){return v.toFixed(1);}})+'<div class="kpis"><div class="kpi"><b>'+tr.last+'</b><span>last (kg)</span></div><div class="kpi"><b>'+tr.trend+'</b><span>trend (kg)</span></div><div class="kpi"><b>'+(tr.perWeek==null?'–':(tr.perWeek>0?'+':'')+tr.perWeek)+'</b><span>kg / week</span></div></div>'+goalKpis(who,tr)+'</div>';
+  const g=goalFor(who),when=reachText(who,tr),pw=tr.perWeek==null?'–':(tr.perWeek>0?'+':'')+tr.perWeek;
+  h+='<div class="card stack">'+lineChart(inRange(ser).map(function(p){return {iso:p.iso,v:p.v};}),{trend:inRange(ser).map(function(p){return {iso:p.iso,v:p.t};}),label:'Body weight',goal:g,fmt:function(v){return v.toFixed(1);}})+rangeBar()
+    +'<div class="kpis kw"><div class="kpi"><b>'+pw+'</b><span>kg / week</span></div>'+(g?'<div class="kpi"><b>'+g+'</b><span>goal (kg)</span></div><div class="kpi"><b'+(when.charAt(0)==='~'?' class="est"':'')+'>'+when+'</b><span>est. reach</span></div>':'')+'</div></div>';
   return h;
 }
 
