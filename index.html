@@ -1389,7 +1389,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v7.51';
+const APP_V='v7.52';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -2260,7 +2260,7 @@ function shiftsBody(c){
       return x?'<button data-act="shv-day" data-d="'+iso+'" style="'+st+';border:0;padding:0" aria-label="'+esc(fmtDate(iso)+', '+x.title)+'">'+(+iso.slice(8))+'</button>':'<span style="'+st+'">'+(+iso.slice(8))+'</span>';
     }).join('')+'</div></div>';
   const pk=sv.sel&&sv.sel.slice(0,7)===y+'-'+mm?shiftOf(sv.sel):null;
-  if(pk)h+='<div class="card" style="padding:0 14px"><div class="setrow" style="grid-template-columns:1fr auto"><b style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(pk.title)+'</b><span style="display:flex;gap:10px;margin-left:12px">'+['f','h','n'].map(function(k){return '<button data-act="shv-chg" data-d="'+sv.sel+'" data-v="'+k+'" style="'+chStyle(k,pk.ch===k)+'" aria-label="'+({f:'Full',h:'Half',n:'None'})[k]+'" aria-pressed="'+(pk.ch===k)+'"></button>';}).join('')+'</span></div></div>';
+  if(pk)h+='<div class="card" style="padding:0 14px"><div class="setrow" style="grid-template-columns:1fr auto"><b style="min-width:0;padding:10px 0">'+esc(pk.title)+'</b><span style="display:flex;gap:10px;margin-left:12px">'+['f','h','n'].map(function(k){return '<button data-act="shv-chg" data-d="'+sv.sel+'" data-v="'+k+'" style="'+chStyle(k,pk.ch===k)+'" aria-label="'+({f:'Full',h:'Half',n:'None'})[k]+'" aria-pressed="'+(pk.ch===k)+'"></button>';}).join('')+'</span></div></div>';
   const ms=shiftStats(y+'-'+mm+'-01',y+'-'+mm+'-'+('0'+new Date(Date.UTC(y,m+1,0)).getUTCDate()).slice(-2));
   const nn=ms.n%1?ms.n.toFixed(1):String(ms.n);
   h+='<div class="card" style="padding:0 14px"><div class="setrow" style="grid-template-columns:1fr auto"><b>'+MLONG[m]+'</b><span>'+nn+' shift'+(ms.n===1?'':'s')+'</span></div></div>';
