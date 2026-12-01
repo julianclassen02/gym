@@ -380,8 +380,9 @@ div.rec.ro{cursor:default;pointer-events:none}
 .rest #rest-t{position:relative;top:1px;font:600 22px/1 var(--font-display,inherit);font-variant-numeric:tabular-nums}
 .rest.go{background:var(--accent);color:var(--accent-ink)}
 
-.stp .in .kg{position:relative;display:block}
-.stp .in .kg i{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-style:normal;font-size:14px;font-weight:500;color:var(--muted);pointer-events:none}
+.stp .in .kg{display:flex;align-items:center;justify-content:center;gap:5px;height:48px;border:1px solid var(--line);background:var(--card);border-radius:12px}
+.stp .in .kg input{height:auto;border:0;background:transparent;width:4ch;min-width:0;padding:0;text-align:right;font-size:20px;font-weight:600}
+.stp .in .kg i{font-style:normal;font-size:14px;font-weight:500;color:var(--muted)}
 .chart{max-height:max(90px,calc(100dvh - 640px))}
 @media(max-height:720px){.bar{padding:3px 0}}
 
@@ -1329,7 +1330,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v7.33';
+const APP_V='v7.34';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
@@ -2020,11 +2021,12 @@ function reachText(who,tr){
   const d=parseISO(addDays(tr.date,Math.round(wk*7)));
   return '~'+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()]+' '+d.getUTCFullYear();
 }
+function wtCh(s){s=String(s);return Math.max(1,s.length-.5*(s.split('.').length-1)-.2);}
 function pWeight(who,c){
   const tr=weightTrend(who);
   // the box starts at this person's last weight, so + and − move from there
   if(S.wtFor!==who||S.wt==null||S.wt===''){S.wt=tr?tr.last:(S.profiles[who].bw||'');S.wtFor=who;}
-  let h='<div class="card stack"><div class="label">Daily weigh-in</div><div class="two" style="grid-template-columns:1fr auto"><div class="stp"><div class="in"><button type="button" data-act="step" data-path="wt" data-d="-0.1" aria-label="Less">−</button><span class="kg"><input inputmode="decimal" data-bind="wt" value="'+esc(S.wt)+'" aria-label="Weight in kg"><i>kg</i></span><button type="button" data-act="step" data-path="wt" data-d="0.1" aria-label="More">+</button></div></div><button class="btn" data-act="save-weight" style="height:48px;padding:0 20px">Save</button></div></div>';
+  let h='<div class="card stack"><div class="label">Daily weigh-in</div><div class="two" style="grid-template-columns:1fr auto"><div class="stp"><div class="in"><button type="button" data-act="step" data-path="wt" data-d="-0.1" aria-label="Less">−</button><label class="kg"><input inputmode="decimal" data-bind="wt" value="'+esc(S.wt)+'" style="width:'+wtCh(S.wt)+'ch" aria-label="Weight in kg"><i>kg</i></label><button type="button" data-act="step" data-path="wt" data-d="0.1" aria-label="More">+</button></div></div><button class="btn" data-act="save-weight" style="height:48px;padding:0 20px">Save</button></div></div>';
   if(!tr)return h+'<div class="note">Weigh in once a week, first thing in the morning is steadiest. The trend (not a single day) is what the Kitchen Table will use for portion sizes later.</div>';
   const ser=tr.series;
   const g=goalFor(who),when=reachText(who,tr),pw=tr.perWeek==null?'–':(tr.perWeek>0?'+':'')+tr.perWeek;
@@ -2820,6 +2822,7 @@ document.addEventListener('input',function(e){
   if(el.dataset&&el.dataset.su){S.suBw=el.value;return;}
   if(el.dataset&&el.dataset.wq){S.woq=el.value;const l=document.getElementById('wo-list');if(l)l.innerHTML=woItems();return;}
   if(el.dataset&&el.dataset.bind&&el.type!=='checkbox'&&el.tagName!=='SELECT')bindVal(el,el.value);
+  if(el.dataset&&el.dataset.bind==='wt')el.style.width=wtCh(el.value)+'ch';
   if(el.dataset&&el.dataset.filter){const q=el.value.toLowerCase().trim();$$('[data-name]',el.closest('.overlay')||document).forEach(function(b){b.hidden=!!q&&b.dataset.name.indexOf(q)<0&&b.getAttribute('aria-pressed')!=='true';});$$('[data-res]',document).forEach(function(r){r.hidden=!q;});}
 });
 document.addEventListener('change',function(e){
