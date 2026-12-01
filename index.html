@@ -381,7 +381,7 @@ div.rec.ro{cursor:default;pointer-events:none}
 .rest.go{background:var(--accent);color:var(--accent-ink)}
 
 .stp .in .kg{display:flex;align-items:center;justify-content:center;gap:5px;height:48px;border:1px solid var(--line);background:var(--card);border-radius:12px}
-.stp .in .kg input{height:auto;border:0;background:transparent;width:4ch;min-width:0;padding:0;text-align:right;font-size:20px;font-weight:600}
+.stp .in .kg input{height:auto;border:0;background:transparent;width:4ch;min-width:0;box-sizing:content-box;padding:0 .4ch 0 0;margin-right:-.4ch;text-align:right;font-size:20px;font-weight:600}
 .stp .in .kg i{font-style:normal;font-size:14px;font-weight:500;color:var(--muted)}
 .chart{max-height:max(90px,calc(100dvh - 640px))}
 @media(max-height:720px){.bar{padding:3px 0}}
@@ -1372,7 +1372,7 @@ function scheduleLink(){clearTimeout(linkT);linkT=setTimeout(function(){try{
 }catch(e){}},1500);}
 
 // ---- sync: own data in gym_docs, shifts read from Kitchen Table's kt_docs ----
-const APP_V='v7.37';
+const APP_V='v7.38';
 const SY={auth:null,cfg:null,base:{},busy:false,again:false,timer:null,status:'',last:0,dirty:false,tableMissing:false,ktErr:'',ktFrom:false};
 function syClean(c){
   if(!c||!c.url||!c.key||!c.code)return null;
