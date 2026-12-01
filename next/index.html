@@ -1287,7 +1287,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.8';
+const APP_V='v8.9';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -2201,9 +2201,9 @@ function settingsBody(){
   if(PEOPLE.length>1)h+='<div class="srow"><span>User</span>'+seg('me',PEOPLE.map(function(x){return [x,PN[x]];}),me(),'roomy','segme')+'</div>';
   if(w===SY.acct.slot)h+='<div class="srow synrow"><input id="acct-nm" class="inp" aria-label="Name" value="'+esc(PN[w])+'"><button class="btn sm" data-act="acct-name">Save</button></div>';
   if(PEOPLE.length>1||p.hh)h+='<div class="srow" data-act="acct-copy" role="button" tabindex="0"><span>Home code</span><span>'+esc(SY.acct.code)+'</span></div>';
-  h+='<div class="srow"><span>'+esc((SY.acct.user&&SY.acct.user.username)||'')+'</span><button class="btn sm soft" data-act="acct-out">Sign out</button></div>';
+  h+='<div class="srow"><span>Username: '+esc((SY.acct.user&&SY.acct.user.username)||'')+'</span><button class="btn sm soft" data-act="acct-out">Sign out</button></div>';
   h+='</div>';
-  if(w!=='julian'&&w!=='viv')h+='<details class="dd"><summary><span>Weekly pattern</span></summary><div class="ddb">'+patRows('ob-',patInit())+'<button class="btn sm" data-act="pat-save">Save</button></div></details>';
+  if(w!=='julian'&&w!=='viv')h+='<details class="dd"><summary><span>Edit schedule</span></summary><div class="ddb">'+patRows('ob-',OB.pat)+'<button class="btn sm" data-act="pat-save">Save</button></div></details>';
   h+='<p class="small muted" style="text-align:center">App version '+APP_V+'</p>';
   return '<div class="stack">'+h+'</div>';
 }
@@ -2271,6 +2271,7 @@ function openShifts(){
 }
 function openSettings(){
   if(document.querySelector('.overlay.settings'))return;
+  patInit();
   openSheet({title:'Settings',cls:'tall',ovCls:'settings',body:settingsBody,foot:function(){return '<button class="btn block" data-act="close">Done</button>';}});
 }
 
@@ -2344,14 +2345,17 @@ function vOnboard(){
   return h;
 }
 function patRows(pre,pat){
-  return '<div class="stack">'+DOWS.map(function(d){const e=pat[d[0]]||{};
-    return '<div class="srow"><span>'+d[1]+'</span><span style="display:flex;gap:6px"><input class="inp" id="'+pre+d[0]+'s" type="time" aria-label="'+d[1]+' start" value="'+esc(e.s||'')+'"><input class="inp" id="'+pre+d[0]+'e" type="time" aria-label="'+d[1]+' end" value="'+esc(e.e||'')+'"></span></div>';}).join('')+'</div>';
+  return '<div class="stack">'+DOWS.map(function(d){const e=pat[d[0]];
+    if(e&&(e.s||e.e))return '<div class="srow"><span>'+d[1]+'</span><span style="display:flex;gap:6px;align-items:center"><input class="inp" style="min-width:0;width:112px;padding:0 4px;font-size:14px" id="'+pre+d[0]+'s" type="time" aria-label="'+d[1]+' start" value="'+esc(e.s||'')+'"><input class="inp" style="min-width:0;width:112px;padding:0 4px;font-size:14px" id="'+pre+d[0]+'e" type="time" aria-label="'+d[1]+' end" value="'+esc(e.e||'')+'"><button class="btn sm soft" data-act="pat-off" data-d="'+d[0]+'" style="padding:0 10px">Off</button></span></div>';
+    return '<div class="srow"><span>'+d[1]+'</span><button class="btn sm soft" data-act="pat-on" data-d="'+d[0]+'" style="min-width:96px">Off</button></div>';}).join('')+'</div>';
 }
 function patFrom(pat){
   const a={};DOWS.forEach(function(d){const e=pat[d[0]];if(e&&e.s&&e.e)a[d[0]]={s:e.s,e:e.e};});
   return Object.keys(a).length?{a:a}:null;
 }
 const AUTH_ACT={
+  'pat-on':function(el){obRead();OB.pat[el.dataset.d]={s:'09:00',e:'17:00'};render(true);},
+  'pat-off':function(el){obRead();delete OB.pat[el.dataset.d];render(true);},
   segme:function(el){S.act=el.dataset.val;lsSet('gym-act',S.act);S.who=me();S.pv=null;render(true);},
   pview:function(el){S.pv=el.dataset.val;render(true);},
   'au-mode':function(el){auRead();AU.mode=el.dataset.val;AU.err='';render();},
