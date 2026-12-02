@@ -1289,7 +1289,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.26';
+const APP_V='v8.28';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -2210,7 +2210,7 @@ function settingsBody(){
   if(w!=='julian'&&w!=='viv')h+='<details class="dd"><summary><span>Edit schedule</span></summary><div class="ddb">'+patRows('ob-',OB.pat)+'<button class="btn sm" data-act="pat-save">Save</button></div></details>';
   h+='<div class="sect rows">';
   h+='<div class="srow" data-act="sync-now" role="button" tabindex="0"><span>Status</span><span class="syline-t '+hl+'"><i></i><span id="sy-status">'+esc(syLabel())+'</span></span></div>';
-  h+='<div class="srow synrow"><input id="ics-link" class="inp" placeholder="Enter calendar link" aria-label="Calendar link" autocapitalize="off" autocorrect="off"><button class="btn sm" data-act="ics-save">Import</button>'+(w==='julian'?'<button class="btn sm soft" data-act="shifts-open">View</button>':'')+'</div>';
+  h+='<div class="srow synrow"><input id="ics-link" class="inp" placeholder="Enter calendar link" aria-label="Calendar link" autocapitalize="off" autocorrect="off"><button class="btn sm" data-act="ics-save">Import</button>'+((w==='julian'||w==='viv')?'<button class="btn sm soft" data-act="shifts-open">View</button>':'')+'</div>';
   if(w==='julian'||w==='viv')h+='<div class="srow"><span>Reminders</span><button class="sw" data-act="push-toggle" role="switch" aria-checked="'+pushOn()+'" aria-label="Reminders"></button></div>';
   if(PEOPLE.length>1)h+='<div class="srow"><span>Switch user</span>'+seg('me',PEOPLE.map(function(x){return [x,PN[x]];}),me(),'roomy','segme')+'</div>';
   if(PEOPLE.length>1)h+='<div class="srow"><span>Household code</span>'+(OB.showHC?'<span data-act="acct-copy" role="button" tabindex="0">'+esc(SY.acct.code)+'</span>':'')+'<button class="btn sm soft" data-act="hc-toggle">'+(OB.showHC?'Hide':'Show')+'</button></div>';
@@ -2278,9 +2278,30 @@ function shiftsBody(c){
   h+='<div class="card" style="padding:0 14px"><div class="setrow" style="grid-template-columns:1fr auto"><b>'+MLONG[m]+'</b><span>'+nn+' shift'+(ms.n===1?'':'s')+'</span></div></div>';
   return '<div class="stack">'+h+'</div>';
 }
+function vivShiftsBody(c){
+  const t=today(),tp=parseISO(t),sv=c.sv||(c.sv={y:tp.getUTCFullYear(),m:tp.getUTCMonth()});
+  const minM=+SH_START.slice(0,4)*12+(+SH_START.slice(5,7)-1),nowM=tp.getUTCFullYear()*12+tp.getUTCMonth(),maxM=nowM+12,cur=sv.y*12+sv.m;
+  const y=sv.y,m=sv.m,cells=monthCells(y,m),pk='var(--accent)',gr='#6b8f4e';
+  const stripe=function(col){return 'background:repeating-linear-gradient(135deg,color-mix(in srgb,'+col+' 45%,transparent) 0 4px,transparent 4px 8px);box-shadow:inset 0 0 0 2px '+col+';font-weight:600';};
+  let h='<div class="wknav"><button class="icon-btn" data-act="shv-nav" data-d="-1" aria-label="Previous"'+(cur<=minM?' disabled style="opacity:.3"':'')+'>‹</button><button class="wk-mid" data-act="shv-nav" data-d="0"><b>'+MLONG[m]+' '+y+'</b></button><button class="icon-btn" data-act="shv-nav" data-d="1" aria-label="Next"'+(cur>=maxM?' disabled style="opacity:.3"':'')+'>›</button></div>';
+  h+='<div class="card"><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center">'
+    +['M','T','W','T','F','S','S'].map(function(l){return '<span class="small muted">'+l+'</span>';}).join('')
+    +cells.map(function(iso){
+      if(!iso)return '<span></span>';
+      const o=iso>=SH_START+'-01'?vOf(S,iso):{state:'off',type:'off'};
+      let cs='';
+      if(o.type==='holiday')cs=stripe(gr);
+      else if(o.state==='work'&&o.type==='late')cs=stripe(pk);
+      else if(o.state==='work')cs='background:'+pk+';color:#fff;font-weight:600';
+      else if(o.state==='away')cs='box-shadow:inset 0 0 0 2px '+pk+';color:'+pk+';font-weight:600';
+      const st='height:42px;display:flex;align-items:center;justify-content:center;border-radius:12px;font-size:15px;'+cs+(iso===t&&!cs?';box-shadow:inset 0 0 0 1.5px var(--accent)':'');
+      return '<span style="'+st+'">'+(+iso.slice(8))+'</span>';
+    }).join('')+'</div></div>';
+  return '<div class="stack">'+h+'</div>';
+}
 function openShifts(){
   if(document.querySelector('.overlay.shifts'))return;
-  openSheet({title:'Shifts',cls:'tall',ovCls:'shifts',body:shiftsBody,foot:function(){return '<button class="btn block" data-act="close">Done</button>';}});
+  openSheet({title:'Shifts',cls:'tall',ovCls:'shifts',body:me()==='viv'?vivShiftsBody:shiftsBody,foot:function(){return '<button class="btn block" data-act="close">Done</button>';}});
 }
 function openSettings(){
   if(document.querySelector('.overlay.settings'))return;
