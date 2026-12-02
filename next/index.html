@@ -1289,7 +1289,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.22';
+const APP_V='v8.25';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -1737,6 +1737,8 @@ function render(keep){syncBw();sweepFinished();
     view.innerHTML=(SY.token?vOnboard():vAuth())+verTag();view.scrollTop=0;return;
   }
   tabs.classList.remove('hide');
+  {const wt=document.querySelector('.tab[data-tab=workouts]'),old=wt.querySelector('.bdg'),n=sharedNew().length;if(old)old.remove();
+   if(n&&S.tab!=='workouts'){const b=document.createElement('span');b.className='bdg';b.textContent=n;b.style.cssText='position:absolute;top:4px;left:calc(50% + 6px);min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--bad,#b3402f);color:#fff;font-size:11px;line-height:16px;font-weight:700;text-align:center';wt.style.position='relative';wt.appendChild(b);}}
   $$('.tab').forEach(function(b){b.setAttribute('aria-current',b.dataset.tab===S.tab?'page':'false');});
   $('#ttl').textContent=TITLES[S.tab][0];
   $('#sub').textContent='';
@@ -2177,8 +2179,15 @@ function woItems(){
     return '<div class="item"><button class="nm" data-act="edit-preset" data-id="'+p.id+'"><b>'+esc(p.name)+'</b><small>'+st.n+' exercise'+(st.n===1?'':'s')+' · '+(st.logged?'':'~')+st.mins+' min · '+(it.est?'~':'')+it.v.toFixed(1)+'/10 intensity</small></button>'+(p.url?'<a class="lnk" href="'+esc(p.url)+'" target="_blank" rel="noopener" aria-label="Open link">'+linkIcon(p.url)+'</a>':'')+'</div>';
   }).join('');
 }
+function sharedNew(){return Object.keys(S.presets||{}).map(function(k){return S.presets[k];}).filter(function(p){return p&&p.new;});}
+function clearShared(){const l=sharedNew();if(!l.length)return;l.forEach(function(p){delete p.new;delete p.by;});changed();}
+function shareBanner(){
+  const l=sharedNew();if(!l.length)return '';
+  const by=l[0].by||'Someone',t=l.length===1?esc(by)+' shared “'+esc(l[0].name)+'”':esc(by)+' shared '+l.length+' workouts';
+  return '<div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px"><b>'+t+'</b><button class="icon-btn" data-act="share-seen" aria-label="Dismiss">✕</button></div>';
+}
 function vWorkouts(){
-  let h='<div class="stack" style="padding-bottom:84px"><div class="stick"><input id="wo-q" class="inp" data-wq="1" type="search" placeholder="Search workouts" aria-label="Search workouts" value="'+esc(S.woq||'')+'" autocapitalize="off" autocorrect="off"></div>';
+  let h='<div class="stack" style="padding-bottom:84px"><div class="stick">'+shareBanner()+'<input id="wo-q" class="inp" data-wq="1" type="search" placeholder="Search workouts" aria-label="Search workouts" value="'+esc(S.woq||'')+'" autocapitalize="off" autocorrect="off"></div>';
   h+='<div class="stack" id="wo-list">'+woItems()+'</div>';
   h+='</div>';
   return h+'<button class="fab" data-act="new-preset" aria-label="New workout">+</button>';
@@ -2843,7 +2852,7 @@ const ACT={
     confirmBox('Save your changes to this workout?','Save',function(){ov.remove();toast('Saved');},true);
   },
   'confirm-ok':function(el){const ov=el.closest('.overlay'),f=ov._ctx.ok;closeSheet(el);if(f)f();},
-  tab:function(el){S.tab=el.dataset.tab;$$('.overlay').forEach(function(o){o.remove();});render();},
+  tab:function(el){if(S.tab==='workouts'&&el.dataset.tab!=='workouts')clearShared();S.tab=el.dataset.tab;$$('.overlay').forEach(function(o){o.remove();});render();},
   settings:function(){openSettings();},
   wk:function(el){S.weekOff=Math.max(wkMin(),S.weekOff+ +el.dataset.d);render(true);},
   'this-week':function(){S.weekOff=0;render();},
@@ -3026,12 +3035,13 @@ const ACT={
     const ov=el.closest('.overlay');
     openPicker(function(id){const c=CX(),ex=exMap(c)[id],rr=repRange(c,me(),ex,0);ov._ctx.d.exercises.push({ex:id,sets:3,lo:rr[0],hi:rr[1]});ov._ctx.render();});
   },
+  'share-seen':function(){clearShared();render(true);},
   'pr-share':async function(el){
     const p=el.closest('.overlay')._ctx.d,name=String(p.name||'').trim();
     if(!name){toast('Give the workout a name');return;}
     if(!p.exercises.length){toast('Add at least one exercise');return;}
     let list;try{list=(await api('share.list')).profiles;}catch(e){toast('Couldn’t reach the server');return;}
-    const pre={id:p.id,name:name,exercises:p.exercises.map(function(e){return {ex:e.ex,sets:Math.max(1,Math.round(num(e.sets))||3),lo:Math.max(1,Math.round(num(e.lo))||8),hi:Math.max(1,Math.round(num(e.hi))||8)};})};
+    const pre={id:p.id,name:name,new:true,by:PN[me()],exercises:p.exercises.map(function(e){return {ex:e.ex,sets:Math.max(1,Math.round(num(e.sets))||3),lo:Math.max(1,Math.round(num(e.lo))||8),hi:Math.max(1,Math.round(num(e.hi))||8)};})};
     const u=fixUrl(p.url);if(u)pre.url=u;
     const cu={};pre.exercises.forEach(function(e){if(S.custom[e.ex])cu[e.ex]=S.custom[e.ex];});
     openSheet({title:'Share with',ctx:{d:{sel:{},list:list,pre:pre,cu:cu}},
