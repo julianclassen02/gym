@@ -1289,7 +1289,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.20';
+const APP_V='v8.22';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -1418,7 +1418,7 @@ function me(){
   return own;
 }
 function setAcct(a){
-  SY.acct={slot:a.slot,code:a.code,members:a.members||[],user:a.user||{}};
+  SY.acct={slot:a.slot,code:a.code,admin:!!a.admin,members:a.members||[],user:a.user||{}};
   setPeople(SY.acct.members);
   const mine=SY.acct.members.find(function(m){return m.slot===SY.acct.slot;});
   if(mine&&mine.name)PN[SY.acct.slot]=mine.name;
@@ -2198,8 +2198,8 @@ function settingsBody(){
   h+='</div></details>';
   if(w!=='julian'&&w!=='viv')h+='<details class="dd"><summary><span>Edit schedule</span></summary><div class="ddb">'+patRows('ob-',OB.pat)+'<button class="btn sm" data-act="pat-save">Save</button></div></details>';
   h+='<div class="sect rows">';
-  h+='<div class="srow" data-act="sync-now" role="button" tabindex="0"><span>Sync</span><span class="syline-t '+hl+'"><i></i><span id="sy-status">'+esc(syLabel())+'</span></span></div>';
-  if(w!=='viv')h+='<div class="srow synrow"><input id="ics-link" class="inp" placeholder="Enter calendar link" aria-label="Calendar link" autocapitalize="off" autocorrect="off"><button class="btn sm" data-act="ics-save">Import</button><button class="btn sm soft" data-act="shifts-open">View</button></div>';
+  h+='<div class="srow" data-act="sync-now" role="button" tabindex="0"><span>Status</span><span class="syline-t '+hl+'"><i></i><span id="sy-status">'+esc(syLabel())+'</span></span></div>';
+  if(w!=='viv')h+='<div class="srow synrow"><input id="ics-link" class="inp" placeholder="Enter calendar link" aria-label="Calendar link" autocapitalize="off" autocorrect="off"><button class="btn sm" data-act="ics-save">Import</button>'+(w==='julian'?'<button class="btn sm soft" data-act="shifts-open">View</button>':'')+'</div>';
   if(w==='julian'||w==='viv')h+='<div class="srow"><span>Reminders</span><button class="sw" data-act="push-toggle" role="switch" aria-checked="'+pushOn()+'" aria-label="Reminders"></button></div>';
   if(PEOPLE.length>1)h+='<div class="srow"><span>Switch user</span>'+seg('me',PEOPLE.map(function(x){return [x,PN[x]];}),me(),'roomy','segme')+'</div>';
   if(PEOPLE.length>1)h+='<div class="srow"><span>Household code</span>'+(OB.showHC?'<span data-act="acct-copy" role="button" tabindex="0">'+esc(SY.acct.code)+'</span>':'')+'<button class="btn sm soft" data-act="hc-toggle">'+(OB.showHC?'Hide':'Show')+'</button></div>';
@@ -2678,7 +2678,7 @@ function openPreset(id,draft){
       if(!isDefault&&cur)h+='<button class="btn sm danger" data-act="preset-del">Delete workout</button>';
       return h;
     },
-    foot:function(){return '<button class="btn ghost" data-act="close">Cancel</button><button class="btn" data-act="preset-save">Save</button>';}});
+    foot:function(){return '<button class="btn ghost" data-act="close">Cancel</button>'+(SY.acct&&SY.acct.admin?'<button class="btn soft" data-act="pr-share">Share</button>':'')+'<button class="btn" data-act="preset-save">Save</button>';}});
 }
 
 // ---- workout ideas: named links, and workouts read from screenshots ----
@@ -3025,6 +3025,28 @@ const ACT={
   'pr-add':function(el){
     const ov=el.closest('.overlay');
     openPicker(function(id){const c=CX(),ex=exMap(c)[id],rr=repRange(c,me(),ex,0);ov._ctx.d.exercises.push({ex:id,sets:3,lo:rr[0],hi:rr[1]});ov._ctx.render();});
+  },
+  'pr-share':async function(el){
+    const p=el.closest('.overlay')._ctx.d,name=String(p.name||'').trim();
+    if(!name){toast('Give the workout a name');return;}
+    if(!p.exercises.length){toast('Add at least one exercise');return;}
+    let list;try{list=(await api('share.list')).profiles;}catch(e){toast('Couldn’t reach the server');return;}
+    const pre={id:p.id,name:name,exercises:p.exercises.map(function(e){return {ex:e.ex,sets:Math.max(1,Math.round(num(e.sets))||3),lo:Math.max(1,Math.round(num(e.lo))||8),hi:Math.max(1,Math.round(num(e.hi))||8)};})};
+    const u=fixUrl(p.url);if(u)pre.url=u;
+    const cu={};pre.exercises.forEach(function(e){if(S.custom[e.ex])cu[e.ex]=S.custom[e.ex];});
+    openSheet({title:'Share with',ctx:{d:{sel:{},list:list,pre:pre,cu:cu}},
+      body:function(c){
+        if(!c.d.list.length)return '<div class="small muted" style="text-align:center">No other profiles yet</div>';
+        return '<div class="sect rows">'+c.d.list.map(function(x){return '<button class="srow" style="background:none;border:0;width:100%;font:inherit;color:inherit;text-align:left" data-act="sh-pick" data-id="'+esc(x.id)+'" aria-pressed="'+!!c.d.sel[x.id]+'"><span>'+esc(x.label)+'</span><span>'+(c.d.sel[x.id]?'✓':'')+'</span></button>';}).join('')+'</div>';
+      },
+      foot:function(c){return '<button class="btn ghost" data-act="close">Cancel</button><button class="btn" data-act="sh-send">Send</button>';}});
+  },
+  'sh-pick':function(el){const ov=el.closest('.overlay'),d=ov._ctx.d;d.sel[el.dataset.id]=!d.sel[el.dataset.id];ov._ctx.render();},
+  'sh-send':async function(el){
+    const ov=el.closest('.overlay'),d=ov._ctx.d,ids=Object.keys(d.sel).filter(function(k){return d.sel[k];});
+    if(!ids.length){toast('Choose who to share with');return;}
+    try{await api('share.send',{homes:ids,preset:d.pre,custom:d.cu});ov.remove();toast('Shared');}
+    catch(e){toast('Couldn’t share');}
   },
   'preset-save':function(el){
     const ov=el.closest('.overlay'),c=ov._ctx,p=c.d,name=String(p.name||'').trim();

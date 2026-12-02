@@ -52,7 +52,7 @@ async function newSession(userId: string) {
 async function ctxOf(userId: string) {
   const m = await db(sb.from("gym2_members").select("home_id,slot").eq("user_id", userId).maybeSingle());
   if (!m) throw new Err("no_home", 500);
-  const home = await db(sb.from("gym2_homes").select("id,code").eq("id", m.home_id).single());
+  const home = await db(sb.from("gym2_homes").select("id,code,migrated_from").eq("id", m.home_id).single());
   const mem = await db(sb.from("gym2_members").select("slot,user_id").eq("home_id", m.home_id));
   const ids = mem.map((x: { user_id: string }) => x.user_id);
   const us = await db(sb.from("gym2_users").select("id,name,username").in("id", ids));
@@ -61,7 +61,7 @@ async function ctxOf(userId: string) {
     return { slot: x.slot, name: u ? u.name : "" };
   });
   const me = us.find((y: { id: string }) => y.id === userId);
-  return { slot: m.slot as string, homeId: m.home_id as string, code: home.code as string, members, user: { username: me ? (String(me.username).startsWith("h:") ? me.name : me.username) : "", name: me ? me.name : "" } };
+  return { slot: m.slot as string, homeId: m.home_id as string, code: home.code as string, admin: !!home.migrated_from && (m.slot === "julian" || m.slot === "viv"), members, user: { username: me ? (String(me.username).startsWith("h:") ? me.name : me.username) : "", name: me ? me.name : "" } };
 }
 async function auth(token: unknown) {
   if (!token || typeof token !== "string") throw new Err("no_session", 401);
@@ -72,7 +72,7 @@ async function auth(token: unknown) {
   return { userId: s.user_id as string, ...(await ctxOf(s.user_id)) };
 }
 function view(c: Awaited<ReturnType<typeof ctxOf>>) {
-  return { slot: c.slot, code: c.code, members: c.members, user: c.user };
+  return { slot: c.slot, code: c.code, admin: c.admin, members: c.members, user: c.user };
 }
 
 // ---- calendar fetch with basic protection against private addresses ----
@@ -140,6 +140,15 @@ async function legacyHome(key: string, code: string): Promise<{ id: string } | n
   return home;
 }
 
+
+// every new profile starts with the admins' workouts and custom exercises
+async function seedHome(homeId: string) {
+  const src = await db(sb.from("gym2_homes").select("id").not("migrated_from", "is", null).limit(1));
+  if (!src.length) return;
+  const rows = await db(sb.from("gym2_docs").select("k,data").eq("home_id", src[0].id).in("k", ["presets", "custom"]));
+  if (rows.length) await db(sb.from("gym2_docs").upsert(rows.map((r: { k: string; data: unknown }) => ({ home_id: homeId, k: r.k, data: r.data, updated_at: new Date().toISOString() })), { onConflict: "home_id,k" }));
+}
+
 async function handle(b: Record<string, unknown>) {
   const op = String(b.op || "");
   if (op === "signup") {
@@ -150,6 +159,7 @@ async function handle(b: Record<string, unknown>) {
     const user = await newUser(username, name, pw);
     const home = await db(sb.from("gym2_homes").insert({ code: newCode(), kind: "solo" }).select("id,code").single());
     await db(sb.from("gym2_members").insert({ user_id: user.id, home_id: home.id, slot: "p" + hex(rand(3)) }));
+    await seedHome(home.id);
     const token = await newSession(user.id);
     return { token, ...view(await ctxOf(user.id)) };
   }
@@ -168,6 +178,7 @@ async function handle(b: Record<string, unknown>) {
     };
     const me = await mk(name);
     await mk(partner);
+    await seedHome(home.id);
     const token = await newSession(me.id);
     return { token, ...view(await ctxOf(me.id)) };
   }
@@ -252,6 +263,34 @@ async function handle(b: Record<string, unknown>) {
     case "push.unsub": {
       await sb.from("gym2_push").delete().eq("user_id", a.userId).eq("endpoint", String(b.endpoint || ""));
       return { ok: true };
+    }
+    case "share.list": {
+      if (!a.admin) throw new Err("forbidden", 403);
+      const homes = await db(sb.from("gym2_homes").select("id").neq("id", a.homeId).is("migrated_from", null));
+      const out2: { id: string; label: string }[] = [];
+      for (const h of homes) {
+        const mem = await db(sb.from("gym2_members").select("user_id").eq("home_id", h.id));
+        const us = await db(sb.from("gym2_users").select("name").in("id", mem.map((x: { user_id: string }) => x.user_id)));
+        out2.push({ id: h.id, label: us.map((u: { name: string }) => u.name).join(" & ") });
+      }
+      return { profiles: out2 };
+    }
+    case "share.send": {
+      if (!a.admin) throw new Err("forbidden", 403);
+      const ids = Array.isArray(b.homes) ? (b.homes as unknown[]).map(String).slice(0, 100) : [];
+      const pr = b.preset as { id?: string; name?: string; exercises?: unknown[] } | undefined;
+      if (!pr || typeof pr.id !== "string" || !pr.name || !Array.isArray(pr.exercises)) throw new Err("bad_preset");
+      const cu = (b.custom && typeof b.custom === "object") ? b.custom as Record<string, unknown> : {};
+      const ok = await db(sb.from("gym2_homes").select("id").in("id", ids).is("migrated_from", null));
+      const now = new Date().toISOString();
+      for (const h of ok) {
+        for (const [k, add] of [["presets", { [pr.id]: pr }], ["custom", cu]] as [string, Record<string, unknown>][]) {
+          if (!Object.keys(add).length) continue;
+          const cur = await db(sb.from("gym2_docs").select("data").eq("home_id", h.id).eq("k", k).maybeSingle());
+          await db(sb.from("gym2_docs").upsert({ home_id: h.id, k, data: { ...((cur && cur.data) || {}), ...add }, updated_at: now }, { onConflict: "home_id,k" }));
+        }
+      }
+      return { ok: true, n: ok.length };
     }
     case "ics": return { text: await fetchIcs(String(b.url || "")) };
     default: throw new Err("unknown_op");
