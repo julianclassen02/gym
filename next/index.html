@@ -1289,7 +1289,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.18';
+const APP_V='v8.20';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -1706,7 +1706,7 @@ const layer=document.getElementById('layer');
 let toastT=null;
 function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(function(){t.hidden=true;},3000);}
 function who2cls(w){return PEOPLE.indexOf(w)%2===0?'j':'v';}
-function verTag(){return '<p class="small muted" style="position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);text-align:center;margin:0">App version '+APP_V+'</p>';}
+function verTag(){return '<p class="small muted" style="text-align:center;margin:24px 0 8px">App version '+APP_V+'</p>';}
 function pill(t,c){return '<span class="pill '+(c||'')+'">'+esc(t)+'</span>';}
 function seg(path,opts,cur,cls,act){return '<div class="seg '+(cls||'')+'" role="group">'+opts.map(function(o){return '<button data-act="'+(act||'segset')+'" data-path="'+path+'" data-val="'+o[0]+'" aria-pressed="'+(String(cur)===String(o[0]))+'">'+o[1]+'</button>';}).join('')+'</div>';}
 function whoChips(cur,act,withBoth){
@@ -2317,7 +2317,7 @@ function profileForm(){
   return h;
 }
 function profileCheck(){
-  if(!OB.sex)return 'Choose one';
+  if(!OB.sex)return 'Choose male, female or other';
   if(!(num(OB.bw)>25&&num(OB.bw)<250))return 'Enter your weight in kg';
   if(!(num(OB.goal)>25&&num(OB.goal)<250))return 'Enter your target weight in kg';
   return '';
@@ -2362,7 +2362,7 @@ function vOnboard(){
 }
 function patRows(pre,pat){
   return '<div class="stack">'+DOWS.map(function(d){const e=pat[d[0]];
-    if(e&&(e.s||e.e))return '<div class="srow"><span>'+d[1]+'</span><span style="display:flex;gap:6px;align-items:center"><input class="inp" style="min-width:0;width:112px;padding:0 4px;font-size:14px" id="'+pre+d[0]+'s" type="time" aria-label="'+d[1]+' start" value="'+esc(e.s||'')+'"><input class="inp" style="min-width:0;width:112px;padding:0 4px;font-size:14px" id="'+pre+d[0]+'e" type="time" aria-label="'+d[1]+' end" value="'+esc(e.e||'')+'"><button class="btn sm soft" data-act="pat-off" data-d="'+d[0]+'" style="padding:0 10px">Off</button></span></div>';
+    if(e&&(e.s||e.e))return '<div class="srow"><span>'+d[1]+'</span><span style="display:flex;gap:6px;align-items:center"><input class="inp" style="min-width:0;width:112px;padding:0 4px;font-size:14px" id="'+pre+d[0]+'s" type="time" aria-label="'+d[1]+' start" value="'+esc(e.s||'')+'"><input class="inp" style="min-width:0;width:112px;padding:0 4px;font-size:14px" id="'+pre+d[0]+'e" type="time" aria-label="'+d[1]+' end" value="'+esc(e.e||'')+'"><button class="btn sm soft" data-act="pat-off" data-d="'+d[0]+'" aria-label="Set '+d[1]+' off" style="padding:0 12px">✕</button></span></div>';
     return '<div class="srow"><span>'+d[1]+'</span><button class="btn sm soft" data-act="pat-on" data-d="'+d[0]+'" style="min-width:96px">Off</button></div>';}).join('')+'</div>';
 }
 function patFrom(pat){
@@ -2374,7 +2374,11 @@ const AUTH_ACT={
   segme:function(el){S.act=el.dataset.val;lsSet('gym-act',S.act);S.who=me();S.pv=null;render(true);},
   'pat-on':function(el){formRead();OB.pat[el.dataset.d]={s:'09:00',e:'17:00'};render(true);},
   'pat-off':function(el){formRead();delete OB.pat[el.dataset.d];render(true);},
-  'au-page':function(el){formRead();AU.page=el.dataset.val;AU.err='';render();},
+  'au-page':function(el){
+    AU.page=el.dataset.val;AU.user='';AU.pw='';AU.name='';AU.partner='';AU.err='';
+    Object.assign(OB,{bw:'',goal:'',sex:'',gym:3,run:1,shifts:'none',link:'',pat:{},err:''});
+    render();
+  },
   'au-go':async function(){
     formRead();if(AU.busy)return;
     AU.busy=true;AU.err='';render();
@@ -2409,7 +2413,9 @@ const AUTH_ACT={
   'ob-sex':function(el){formRead();OB.sex=el.dataset.val;render(true);},
   'ob-gym':function(el){formRead();OB.gym=+el.dataset.val;render(true);},
   'ob-run':function(el){formRead();OB.run=+el.dataset.val;render(true);},
-  'ob-shifts':function(el){formRead();OB.shifts=el.dataset.val;render(true);},
+  'ob-shifts':function(el){formRead();OB.shifts=el.dataset.val;
+    if(OB.shifts==='pat'&&!Object.keys(OB.pat).length)['1','2','3','4','5'].forEach(function(d){OB.pat[d]={s:'09:00',e:'17:00'};});
+    render(true);},
   'ob-done':async function(){
     formRead();if(OB.busy)return;
     const pc=profileCheck();if(pc){OB.err=pc;render();return;}
@@ -2437,6 +2443,12 @@ const AUTH_ACT={
   }
 };
 function closeAllSheets(){$$('.overlay').forEach(function(o){o.remove();});}
+
+document.addEventListener('keydown',function(e){
+  if(e.key!=='Enter'||!e.target||e.target.tagName!=='INPUT')return;
+  const id=e.target.id;
+  if(id==='au-user'||id==='au-pw'){if(AU.page==='in'&&!SY.token){e.preventDefault();ACT['au-go']();}}
+});
 
 // ===== SHEETS, ACTIONS, INIT =====
 function setPath(o,path,v){const p=path.split('.');let t=o;for(let i=0;i<p.length-1;i++){t=t[p[i]];if(t==null)return;}t[p[p.length-1]]=v;}
