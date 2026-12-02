@@ -1289,7 +1289,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.25';
+const APP_V='v8.26';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -1435,7 +1435,7 @@ function sessionStart(res){
   setAcct(res);loadLocal();syTimers();syKick();
 }
 function wipeLocal(){
-  ['gym-data','gym-sync-base','gym-ics','gym-ics-at','gym-push','gym-setup','gym-me','gym-act'].forEach(lsDel);
+  ['gym-data','gym-sync-base','gym-ics','gym-ics-at','gym-ics-julian','gym-ics-julian-at','gym-ics-viv','gym-ics-viv-at','gym-push','gym-setup','gym-me','gym-act'].forEach(lsDel);
   SY.base={};resetState();
 }
 function signedOut(){
@@ -1636,7 +1636,7 @@ async function icsImport(url,quiet){
   try{
     const t=(await api('ics',{url:url})).text;
     const r=icsApply(t);
-    lsSet('gym-ics',url);lsSet('gym-ics-at',String(Date.now()));
+    lsSet(icsK(),url);lsSet(icsK()+'-at',String(Date.now()));
     if(r.changed){render(true);}
     if(!quiet)toast(r.found?r.found+' shift days read, '+r.changed+' updated':'No events found in that calendar');
     return true;
@@ -1645,10 +1645,12 @@ async function icsImport(url,quiet){
     return false;
   }
 }
+function icsK(){return 'gym-ics-'+me();}
+function icsGet(){return lsGet(icsK())||(me()==='julian'?lsGet('gym-ics'):null);}
 function icsRefresh(){
-  const u=lsGet('gym-ics');if(!u||!SY.token)return;
-  if(Date.now()-Number(lsGet('gym-ics-at')||0)<3600e3)return;
-  lsSet('gym-ics-at',String(Date.now()));
+  const u=icsGet();if(!u||!SY.token)return;
+  if(Date.now()-Number(lsGet(icsK()+'-at')||0)<3600e3)return;
+  lsSet(icsK()+'-at',String(Date.now()));
   icsImport(u,true);
 }
 let syTimersOn=false;
@@ -2208,7 +2210,7 @@ function settingsBody(){
   if(w!=='julian'&&w!=='viv')h+='<details class="dd"><summary><span>Edit schedule</span></summary><div class="ddb">'+patRows('ob-',OB.pat)+'<button class="btn sm" data-act="pat-save">Save</button></div></details>';
   h+='<div class="sect rows">';
   h+='<div class="srow" data-act="sync-now" role="button" tabindex="0"><span>Status</span><span class="syline-t '+hl+'"><i></i><span id="sy-status">'+esc(syLabel())+'</span></span></div>';
-  if(w!=='viv')h+='<div class="srow synrow"><input id="ics-link" class="inp" placeholder="Enter calendar link" aria-label="Calendar link" autocapitalize="off" autocorrect="off"><button class="btn sm" data-act="ics-save">Import</button>'+(w==='julian'?'<button class="btn sm soft" data-act="shifts-open">View</button>':'')+'</div>';
+  h+='<div class="srow synrow"><input id="ics-link" class="inp" placeholder="Enter calendar link" aria-label="Calendar link" autocapitalize="off" autocorrect="off"><button class="btn sm" data-act="ics-save">Import</button>'+(w==='julian'?'<button class="btn sm soft" data-act="shifts-open">View</button>':'')+'</div>';
   if(w==='julian'||w==='viv')h+='<div class="srow"><span>Reminders</span><button class="sw" data-act="push-toggle" role="switch" aria-checked="'+pushOn()+'" aria-label="Reminders"></button></div>';
   if(PEOPLE.length>1)h+='<div class="srow"><span>Switch user</span>'+seg('me',PEOPLE.map(function(x){return [x,PN[x]];}),me(),'roomy','segme')+'</div>';
   if(PEOPLE.length>1)h+='<div class="srow"><span>Household code</span>'+(OB.showHC?'<span data-act="acct-copy" role="button" tabindex="0">'+esc(SY.acct.code)+'</span>':'')+'<button class="btn sm soft" data-act="hc-toggle">'+(OB.showHC?'Hide':'Show')+'</button></div>';
@@ -3150,7 +3152,7 @@ const ACT={
     changed();el.closest('.overlay')._ctx.render();render(true);toast('Back to the suggested time');
   },
   'ics-save':function(){
-    const el=$('#ics-link'),v=((el&&el.value)||lsGet('gym-ics')||'').trim();
+    const el=$('#ics-link'),v=((el&&el.value)||icsGet()||'').trim();
     if(!v){toast('Enter the calendar link');return;}
     toast('Reading calendar…');icsImport(v.replace(/^webcal:/i,'https:'),false);
   },
