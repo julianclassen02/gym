@@ -1289,7 +1289,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.32';
+const APP_V='v8.33';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -2629,13 +2629,7 @@ function recOf(iso,who){const cx=CX(),W=planWeek(S,cx,mondayISO(iso)),day=W.plan
 function dayDone(iso,who){const dl=dayLog(who,iso,false);return !!(dl&&dl.finished);}
 function openRec(iso,who){
   if(who!==me())return;
-  if(dayDone(iso,who)){
-    const dl=dayLog(who,iso,false);
-    openSheet({title:fmtDate(iso),cls:'pop',ovCls:'ovc',
-      body:function(){return '<div class="card logdone"><div class="ld-t">Workout complete</div><div class="muted">'+esc(dl.wk||'Workout')+[dl.min>0?' · '+dl.min+' min':'',dl.rate>0?' · intensity '+dl.rate+'/10':''].join('')+'</div></div>';},
-      foot:function(){return '<button class="btn block" data-act="close">Done</button>';}});
-    return;
-  }
+  if(dayDone(iso,who)){openRate(who,iso,true);return;}
   openSheet({title:fmtDate(iso),cls:'tall',xAct:'rec-discard',ctx:{iso:iso,d:{who:who},snap:JSON.stringify(S.sched[iso]||null)},
     body:function(c){
       const q=recOf(c.iso,c.d.who),cx=q.cx,day=q.day,w=c.d.who,r=q.r;
@@ -2785,15 +2779,15 @@ function confetti(ov){
   }
   ov.appendChild(box);setTimeout(function(){box.remove();},5000);
 }
-function openRate(who,iso){
-  const est=gymMins(S,who);
-  const ov=openSheet({title:'Congratulations, workout completed!',cls:'pop',ovCls:'ovc',ctx:{who:who,iso:iso,v:0},
+function openRate(who,iso,edit){
+  const est=gymMins(S,who),dl=edit?dayLog(who,iso,false):null,v0=(dl&&dl.rate)||0,m0=(dl&&dl.min)||'';
+  const ov=openSheet({title:'Congratulations, workout completed!',cls:'pop',ovCls:'ovc',ctx:{who:who,iso:iso,v:v0,edit:!!edit},
     body:function(){
       let h='<p class="rate-q">How intense was it?</p><div class="rate">';
-      for(let i=1;i<=10;i++)h+='<button data-act="rate" data-v="'+i+'" aria-pressed="false">'+i+'</button>';
-      return h+'</div><p class="rate-q">How many minutes did it take?</p><div class="field"><input id="rt-min" class="inp" inputmode="numeric" placeholder="'+est+'" aria-label="Minutes"></div>';
+      for(let i=1;i<=10;i++)h+='<button data-act="rate" data-v="'+i+'" aria-pressed="'+(i===v0)+'">'+i+'</button>';
+      return h+'</div><p class="rate-q">How many minutes did it take?</p><div class="field"><input id="rt-min" class="inp" inputmode="numeric" placeholder="'+est+'" aria-label="Minutes" value="'+m0+'"></div>';
     },
-    foot:function(){return '<button class="btn block" data-act="rate-save">Save and close</button>';}});
+    foot:function(){return '<button class="btn block" data-act="rate-save">'+(edit?'Save':'Save and close')+'</button>';}});
   confetti(ov);
 }
 
@@ -3015,6 +3009,12 @@ const ACT={
     const ov=el.closest('.overlay'),c=ov._ctx,min=Math.round(num(($('#rt-min',ov)||{}).value));
     if(!c.v){toast('Choose how intense it was');return;}
     if(!(min>=1&&min<=360)){toast('Enter how many minutes');return;}
+    if(c.edit){
+      const who=c.who,iso=c.iso,pw=togetherWith(iso,who);
+      [who].concat(pw?[pw]:[]).forEach(function(w){const x=dayLog(w,iso,false);if(x&&x.finished)x.min=min;});
+      dayLog(who,iso,true).rate=c.v;
+      ov.remove();changed();render(true);return;
+    }
     confirmBox('Save and close this workout? You will not be able to change it afterwards.','Save and close',function(){
       const who=c.who,iso=c.iso,pw=togetherWith(iso,who);
       [who].concat(pw?[pw]:[]).forEach(function(w){
