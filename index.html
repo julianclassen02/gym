@@ -1289,7 +1289,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.30';
+const APP_V='v8.31';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -2626,8 +2626,16 @@ function saveTimeFrom(ov){
   changed();ov._ctx.render();render(true);
 }
 function recOf(iso,who){const cx=CX(),W=planWeek(S,cx,mondayISO(iso)),day=W.plan.find(function(x){return x.iso===iso;});return {cx:cx,day:day,r:day[who]};}
+function dayDone(iso,who){const dl=dayLog(who,iso,false);return !!(dl&&dl.finished);}
 function openRec(iso,who){
   if(who!==me())return;
+  if(dayDone(iso,who)){
+    const dl=dayLog(who,iso,false);
+    openSheet({title:fmtDate(iso),cls:'pop',ovCls:'ovc',
+      body:function(){return '<div class="card logdone"><div class="ld-t">Workout complete</div><div class="muted">'+esc(dl.wk||'Workout')+[dl.min>0?' · '+dl.min+' min':'',dl.rate>0?' · intensity '+dl.rate+'/10':''].join('')+'</div></div>';},
+      foot:function(){return '<button class="btn block" data-act="close">Done</button>';}});
+    return;
+  }
   openSheet({title:fmtDate(iso),cls:'tall',xAct:'rec-discard',ctx:{iso:iso,d:{who:who},snap:JSON.stringify(S.sched[iso]||null)},
     body:function(c){
       const q=recOf(c.iso,c.d.who),cx=q.cx,day=q.day,w=c.d.who,r=q.r;
@@ -3023,7 +3031,9 @@ const ACT={
     changed();render(true);
   },
   'choose-preset':function(el){
-    const ov=el.closest('.overlay'),c=ov._ctx,q=recOf(c.iso,c.d.who),targets=[c.d.who];
+    const ov=el.closest('.overlay'),c=ov._ctx;
+    if(dayDone(c.iso,c.d.who))return;
+    const q=recOf(c.iso,c.d.who),targets=[c.d.who];
     S.sched[c.iso]=S.sched[c.iso]||{};
     targets.forEach(function(w){S.sched[c.iso][w]=Object.assign(S.sched[c.iso][w]||{},{preset:el.dataset.id});});
     changed();ov._ctx.render();render(true);
