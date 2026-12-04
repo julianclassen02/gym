@@ -1289,7 +1289,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.29';
+const APP_V='v8.30';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -1897,7 +1897,8 @@ function vNext(who,iso,dl){
   const when=n===1?'tomorrow':'in '+n+' days',t=r.from!=null?hm(r.from)+'–'+hm(r.to):'';
   h+='<div class="card nextwo"><div class="nw-k">Next workout</div><div class="nw-t">'+when+'</div>'
     +'<div class="nw-n">'+esc(presetName(nx.c,r.type))+'</div>'
-    +'<div class="muted">'+[fmtDate(nx.iso),t,(r.mlog?'':'~')+r.mins+' min',wo.exercises.length+' exercises',r.together?'with '+PN[otherOf(who)]:''].filter(Boolean).join(' · ')+'</div></div>';
+    +'<div class="muted">'+[fmtDate(nx.iso),t,(r.mlog?'':'~')+r.mins+' min',wo.exercises.length+' exercises',r.together?'with '+PN[otherOf(who)]:''].filter(Boolean).join(' · ')+'</div>'
+    +'<button class="btn sm soft" style="margin-top:12px" data-act="log-change" data-iso="'+nx.iso+'">Change workout</button></div>';
   return h+'</div>';
 }
 function vLog(){
@@ -1925,7 +1926,7 @@ function vLog(){
   wo.exercises.forEach(function(e){const n=setsDone(dl,e.ex.id),rows=Math.max(e.sets,n);tot+=rows;got+=Math.min(n,rows);});
   const pct=tot?Math.round(100*got/tot):0;
   h+='<div class="logprog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'"><div class="lp-bar"><i style="width:'+pct+'%"></i></div><b>'+pct+'%</b></div>';
-  h+='<div class="logwo"><h3>'+esc(presetName(c,r.type))+'</h3></div>';
+  h+='<div class="logwo" style="display:flex;align-items:center;justify-content:space-between;gap:8px"><h3>'+esc(presetName(c,r.type))+'</h3><button class="btn sm soft" data-act="log-change" data-iso="'+iso+'">Change</button></div>';
   const anyOpen=wo.exercises.some(function(e){return ox[who+e.ex.id];});
   let first=true;
   wo.exercises.forEach(function(e){
@@ -2881,6 +2882,11 @@ const ACT={
   shift:function(el){openDay(el.dataset.iso,el.dataset.who);},
   'save-day':function(el){const c=el.closest('.overlay')._ctx;if(JSON.stringify(c.d)===c.snap){closeSheet(el);return;}saveDay(c,false);},
   rec:function(el){openRec(el.dataset.iso,el.dataset.who);},
+  'log-change':function(el){
+    const iso=el.dataset.iso;
+    S.tab='week';S.weekOff=Math.round((parseISO(mondayISO(iso))-parseISO(mondayISO(today())))/(7*86400000));
+    render();openRec(iso,me());
+  },
   'rec-log':function(el){
     const c=el.closest('.overlay')._ctx,q=recOf(c.iso,c.d.who),who=me(),t=today();
     if(q.r.kind==='gym'){
