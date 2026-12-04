@@ -1276,10 +1276,6 @@ function buildWorkout(ctx,who,rec){
     if(plan&&plan[type]&&plan[type][i]!=null)n=plan[type][i];
     out.exercises.push({ex:ex,sets:n,lo:+pe.lo||8,hi:+pe.hi||+pe.lo||12});
   });
-  out.exercises.forEach(function(e){
-    e.load=suggestLoad(ctx,who,e.ex,e.lo+1);
-    e.last=nextStep(ctx,who,e.ex,boost);
-  });
   return out;
 }
 
@@ -1289,7 +1285,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.34';
+const APP_V='v8.35';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -1817,21 +1813,28 @@ function setLine(e){
   const x=exMap(CX())[e.ex],sec=x&&x.unit==='sec',n=+e.n||1,w=+e.w>0;
   return (w?e.w+' kg × '+e.r:e.r+(sec?' s':' reps'))+(n>1?' × '+n+' sets':'');
 }
-function logDefaults(c,who,ex,pe){
-  const h=exHistory(c,who,ex.id).filter(function(x){return x.iso<today();});
-  let w=0,r=null;
+// One recommendation per exercise, used by the schedule pop-up and the log: what to lift next, from the last session and the workout's own rep range.
+function nextRec(c,who,ex,pe,before){
+  const lim=before||today(),h=exHistory(c,who,ex.id).filter(function(x){return x.iso<lim;}),sec=ex.unit==='sec';
+  let w=0,r=null,prev=null,est=false;
   if(h.length){
-    const b=bestSet(h[0].entries)||h[0].entries[0];w=+b.w||0;r=+b.r||pe.lo;
-    if(ex.unit!=='sec'&&w>0&&r>=pe.hi){
+    const b=bestSet(h[0].entries)||h[0].entries[0];w=+b.w||0;const pr=+b.r||pe.lo;r=pr;prev={w:w,r:pr};
+    if(sec){r=pr>=pe.hi?pr+10:Math.min(pr+5,pe.hi);}
+    else if(w>0&&pr>=pe.hi){
       // how hard that session felt (1-10) adjusts the usual jump: 8+ hold, 5-7 normal, 1-4 a bigger step
       const L=c.logs&&c.logs[who]&&c.logs[who][h[0].iso],rt=L?+L.rate:0;
       if(rt>=8){/* hold the weight */}
       else{w+=rt>=1&&rt<=4?(ex.lower?7.5:5):(ex.lower?5:2.5);r=pe.lo;}
-    }
+    }else r=pr<pe.hi?pr+1:pr;
   }
-  if(!(w>0)){const sl=suggestLoad(c,who,ex,pe.lo+1);w=sl?sl.kg:(ex.equip==='home'&&ex.kb?((c.kit&&c.kit.kb)||12):0);}
-  if(r==null)r=ex.unit==='sec'?pe.lo:pe.lo+1;
-  return {w:w,r:r};
+  if(!(w>0)){const sl=ex.equip==='home'?null:suggestLoad(c,who,ex,pe.lo+1);if(sl){w=sl.kg;est=!h.length||sl.est;}else if(ex.equip==='home'&&ex.kb)w=(c.kit&&c.kit.kb)||12;}
+  if(r==null)r=sec?pe.lo:pe.lo+1;
+  return {w:w,r:r,prev:prev,est:est&&!prev};
+}
+function logDefaults(c,who,ex,pe){const n=nextRec(c,who,ex,pe);return {w:n.w,r:n.r};}
+function nextLine(n,ex){
+  const sec=ex.unit==='sec',u=sec?' s':' reps',tgt=(n.w>0?fmtKg(n.w)+' kg × '+n.r:n.r+u);
+  return {next:'Next: '+(n.est?'about ':'')+tgt,prev:n.prev?'Last: '+(n.prev.w>0?fmtKg(n.prev.w)+' kg × '+n.prev.r:n.prev.r+u):''};
 }
 function fmtKg(x){return String(Math.round(x*100)/100);}
 // weight for set k today: the exercise weight, or that set's own weight when set to "per set"
@@ -1867,6 +1870,7 @@ function exBlock(c,who,ex,e,dl,ox,open,rows,del){
   else h+='<small class="muted">'+(hasW?fmtKg(eff)+' kg · ':'')+sr+'</small>';
   h+=x;
   h+='</summary><div class="ddb" style="padding:0;gap:0">';
+  {const nl=nextLine(nextRec(c,who,ex,e),ex);h+='<div class="nxt" style="display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)"><b>'+esc(nl.next)+'</b><span class="muted">'+esc(nl.prev)+'</span></div>';}
   for(let k=1;k<=rows;k++){
     const on=k<=n,sw=dl.sw&&dl.sw[id]&&+dl.sw[id][k]>0?+dl.sw[id][k]:0,u=sec?'':' reps';
     let tx;
@@ -2606,12 +2610,11 @@ function saveDay(c,ok){
 }
 
 // ---- workout details ----
-function exLine(e,who,cx){
+function exLine(e,who,cx,iso){
   const x=e.ex,sec=x.unit==='sec';
   const reps=sec?e.lo+'–'+e.hi+' s':(e.lo===e.hi?e.lo:e.lo+'–'+e.hi);
   let h='<div class="ex"><div class="t"><b>'+esc(x.name)+'</b><span>'+e.sets+' × '+reps+'</span></div>';
-  if(e.load)h+='<small>About '+e.load.kg+' kg'+(e.load.est?' · estimated, log a set to refine':'')+'</small>';
-  if(e.last)h+='<small class="hint">'+esc(e.last)+'</small>';
+  {const nl=nextLine(nextRec(cx,who,x,e,iso),x);h+='<small class="hint">'+esc(nl.next)+(nl.prev?' · '+esc(nl.prev):'')+'</small>';}
   if(e.note)h+='<small>'+esc(e.note)+'</small>';
   return h+'</div>';
 }
@@ -2644,7 +2647,7 @@ function openRec(iso,who){
       }
       if(r.kind==='gym'){
         const wo=buildWorkout(cx,w,r);
-        h+='<div class="card" style="padding:4px 14px">'+wo.exercises.map(function(e){return exLine(e,w,cx);}).join('')+'</div>';
+        h+='<div class="card" style="padding:4px 14px">'+wo.exercises.map(function(e){return exLine(e,w,cx,c.iso);}).join('')+'</div>';
       }
       if(r.kind==='gym'||r.kind==='run'){
         h+='<div class="card stack"><div class="label">Time</div><div class="two"><div class="field"><label for="tm-s">Start</label><input id="tm-s" class="inp" type="time" step="900" data-bind="start" data-tsave="1" value="'+tmVal(r.from)+'"></div><div class="field"><label for="tm-e">End</label><input id="tm-e" class="inp" type="time" value="'+tmVal(r.to)+'" disabled></div></div>'
