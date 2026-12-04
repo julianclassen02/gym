@@ -1289,7 +1289,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.28';
+const APP_V='v8.29';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -1968,9 +1968,8 @@ function barRow(name,actual,target){
 }
 function vProgress(){
   S.who=me();
-  const who=(S.pv&&PEOPLE.indexOf(S.pv)>=0)?S.pv:me(),c=CX();
+  const who=me(),c=CX();
   let h='<div class="stack">';
-  if(PEOPLE.length>1)h+='<div class="seg" role="group">'+PEOPLE.map(function(w){return '<button data-act="pview" data-val="'+w+'" aria-pressed="'+(who===w)+'">'+esc(PN[w])+'</button>';}).join('')+'</div>';
   h+=seg('ptab',[['cal','Sessions'],['sets','Sets'],['weight','Weight'],['strength','Strength']],S.ptab,'','segp');
   h+=({sets:pSets,strength:pStrength,weight:pWeight,cal:pCal}[S.ptab]||pCal)(who,c);
   return h+'</div>';
@@ -2402,8 +2401,7 @@ function patFrom(pat){
   return Object.keys(a).length?{a:a}:null;
 }
 const AUTH_ACT={
-  pview:function(el){S.pv=el.dataset.val;render(true);},
-  segme:function(el){S.act=el.dataset.val;lsSet('gym-act',S.act);S.who=me();S.pv=null;render(true);},
+  segme:function(el){S.act=el.dataset.val;lsSet('gym-act',S.act);S.who=me();render(true);},
   'pat-on':function(el){formRead();OB.pat[el.dataset.d]={s:'09:00',e:'17:00'};render(true);},
   'pat-off':function(el){formRead();delete OB.pat[el.dataset.d];render(true);},
   'au-page':function(el){
