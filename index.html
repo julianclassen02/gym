@@ -1289,7 +1289,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.31';
+const APP_V='v8.32';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -2660,7 +2660,7 @@ function openRec(iso,who){
     },
     foot:function(c){
       const r=recOf(c.iso,c.d.who).r;
-      return '<button class="btn ghost" data-act="rec-save">Save</button>'+(r.kind==='gym'?'<button class="btn" data-act="rec-log">Start logging</button>':'');
+      return '<button class="btn ghost" data-act="rec-save">Save</button>'+(r.kind==='gym'&&c.iso===today()?'<button class="btn" data-act="rec-log">Start logging</button>':'');
     }});
 }
 
@@ -2897,6 +2897,7 @@ const ACT={
   },
   'rec-log':function(el){
     const c=el.closest('.overlay')._ctx,q=recOf(c.iso,c.d.who),who=me(),t=today();
+    if(c.iso!==t)return;
     if(q.r.kind==='gym'){
       S.sched[t]=S.sched[t]||{};
       S.sched[t][who]=Object.assign(S.sched[t][who]||{},{preset:q.r.type});
