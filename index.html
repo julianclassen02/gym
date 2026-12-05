@@ -399,6 +399,11 @@ div.rec.ro{cursor:default;pointer-events:none}
 .stick,.logprog,.stick::before{background:radial-gradient(120% 46% at 50% -8%,var(--glow),transparent 70%) fixed,var(--paper)}
 :root[data-me="viv"] .stick,:root[data-me="viv"] .logprog,:root[data-me="viv"] .stick::before{background:radial-gradient(120% 46% at 50% -8%,rgba(207,138,147,.28),transparent 70%) fixed,var(--paper)}
 
+details.dd.done{background:var(--accent-soft)}
+.ck{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--accent);color:var(--paper);font-size:11px;font-style:normal;margin-right:8px;vertical-align:1px}
+.chk[data-srow]{touch-action:pan-y;background:transparent}
+.chk.rm{transition:transform .2s,opacity .2s}
+
 </style>
 </head>
 <body>
@@ -1269,7 +1274,7 @@ function buildWorkout(ctx,who,rec){
   const exm=exMap(ctx),type=rec.type||'fullA',pr=getPreset(ctx,type)||defaultPreset(ctx,'fullA');
   const boost=(ctx.boost&&ctx.boost[who])||0;
   const out={title:pr.name,type:type,kind:'gym',mins:rec.mins,exercises:[],notes:[]};
-  const plan=DEF_PRESETS.indexOf(type)>=0?setPlan(ctx,who):null;
+  const plan=DEF_PRESETS.indexOf(type)>=0&&!(ctx.presets&&ctx.presets[type])?setPlan(ctx,who):null;
   pr.exercises.forEach(function(pe,i){
     const ex=exm[pe.ex];if(!ex)return;
     let n=+pe.sets||3;
@@ -1285,7 +1290,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.40';
+const APP_V='v8.41';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -1866,13 +1871,13 @@ function sideUnit(ex){
   if(/side plank|per side|each side/.test(n))return 'side';
   return '';
 }
-function exBlock(c,who,ex,e,dl,ox,open,rows,del){
+function exBlock(c,who,ex,e,dl,ox,open,rows,del,pre){
   const id=ex.id,sec=ex.unit==='sec',df=logDefaults(c,who,ex,e),n=setsDone(dl,id);
   const wt=dl.wt&&+dl.wt[id]>0?+dl.wt[id]:0,hasW=df.w>0||wt>0,edit=hasW&&ex.equip!=='home',eff=wt||df.w;
-  const su=sideUnit(ex),per=su?' per '+su:'',rep=df.r+(sec?' s':''),sr=(e.sets||rows)+' × '+rep+per;
+  const su=sideUnit(ex),per=su?' per '+su:'',rep=df.r+(sec?' s':''),sr=((pre?rows:e.sets)||rows)+' × '+rep+per,done=!!pre&&n>0&&n>=rows;
   const x=del?'<button class="icon-btn" data-act="ex-del" data-ex="'+id+'" aria-label="Remove exercise">×</button>':'';
   const prId=dl.entries.length?prSet(c,who,S.logDate,id):null;
-  let h='<details class="dd" data-ex="'+id+'"'+(open?' open':'')+'><summary><span class="nm">'+esc(ex.name)+'</span>';
+  let h='<details class="dd'+(done?' done':'')+'" data-ex="'+id+'"'+(open?' open':'')+'><summary><span class="nm">'+(done?'<i class="ck" aria-label="Completed">✓</i>':'')+esc(ex.name)+'</span>';
   if(edit)h+='<span class="wbox"><input class="wi" inputmode="decimal" data-wt="'+id+'" placeholder="'+fmtKg(df.w)+'" value="'+(wt?fmtKg(wt):'')+'" aria-label="Weight in kg"><i>kg</i></span><small class="muted">'+sr+'</small>';
   else h+='<small class="muted">'+(hasW?fmtKg(eff)+' kg · ':'')+sr+'</small>';
   h+=x;
@@ -1885,10 +1890,12 @@ function exBlock(c,who,ex,e,dl,ox,open,rows,del){
     if(!hasW)tx=ri+(per?'<span>'+per+'</span>':'');
     else if(edit)tx='<span class="wbox"><input class="wi sm" inputmode="decimal" data-sw="'+id+'" data-k="'+k+'" placeholder="'+fmtKg(eff)+'" value="'+(sw?fmtKg(sw):'')+'" aria-label="Weight for set '+k+'"><i>kg</i></span><span>×</span>'+ri;
     else tx='<span><span data-rw="'+id+'">'+fmtKg(eff)+'</span> kg ×</span>'+ri;
-    h+='<div class="chk"><button class="box'+(on?' on':'')+'" data-act="'+(on?'untick':'tick')+'" data-ex="'+id+'" data-k="'+k+'" aria-label="Set '+k+'"><i>'+(on?'✓':'')+'</i></button><span class="chk-main" style="padding:10px 0"><b>Set '+k+(prId&&prId===id+'#'+k?' <span class="pill good" style="margin-left:6px;padding:2px 8px;font-size:12px">PR</span>':'')+'</b></span><span class="wtx">'+tx+'</span></div>';
+    h+='<div class="chk"'+(pre?' data-srow="'+id+'" data-k="'+k+'"':'')+'><button class="box'+(on?' on':'')+'" data-act="'+(on?'untick':'tick')+'" data-ex="'+id+'" data-k="'+k+'" aria-label="Set '+k+'"><i>'+(on?'✓':'')+'</i></button><span class="chk-main" style="padding:10px 0"><b>Set '+k+(prId&&prId===id+'#'+k?' <span class="pill good" style="margin-left:6px;padding:2px 8px;font-size:12px">PR</span>':'')+'</b></span><span class="wtx">'+tx+'</span></div>';
   }
+  if(pre)h+='<div style="display:flex;gap:8px;padding:10px 0 12px;border-top:1px solid var(--line)"><button class="btn sm soft" data-act="set-add" data-ex="'+id+'" style="flex:1">Add set</button><button class="btn sm soft" data-act="ex-rm" data-ex="'+id+'" style="flex:1">Remove exercise</button></div>';
   return h+'</div></details>';
 }
+function exRows(dl,id,base){const x=dl&&dl.xs&&+dl.xs[id];return x>0?x:base;}
 function nextWorkout(who,from){
   const c=CX();let ws=mondayISO(from);
   for(let k=0;k<5;k++,ws=addDays(ws,7)){
@@ -1935,7 +1942,9 @@ function vLog(){
   if(!r||r.kind!=='gym')return vNext(who,iso,null);
   const wo=buildWorkout(c,who,r);
   let tot=0,got=0;
-  wo.exercises.forEach(function(e){const n=setsDone(dl,e.ex.id),rows=Math.max(e.sets,n);tot+=rows;got+=Math.min(n,rows);});
+  const gone=dl.xr||[];
+  wo.exercises=wo.exercises.filter(function(e){return gone.indexOf(e.ex.id)<0;});
+  wo.exercises.forEach(function(e){const n=setsDone(dl,e.ex.id),rows=Math.max(exRows(dl,e.ex.id,e.sets),n);tot+=rows;got+=Math.min(n,rows);});
   const pct=tot?Math.round(100*got/tot):0;
   h+='<div class="logprog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'"><div class="lp-bar"><i style="width:'+pct+'%"></i></div><b>'+pct+'%</b></div>';
   h+='<div class="logwo" style="display:flex;align-items:center;justify-content:space-between;gap:8px"><h3>'+esc(presetName(c,r.type))+'</h3><button class="btn sm soft" data-act="log-change" data-iso="'+iso+'">Change</button></div>';
@@ -1943,7 +1952,7 @@ function vLog(){
   let first=true;
   wo.exercises.forEach(function(e){
     const n=setsDone(dl,e.ex.id),open=ox[who+e.ex.id]||(!anyOpen&&first&&!n);first=false;
-    h+=exBlock(c,who,e.ex,e,dl,ox,open,Math.max(e.sets,n));
+    h+=exBlock(c,who,e.ex,e,dl,ox,open,Math.max(exRows(dl,e.ex.id,e.sets),n),false,true);
   });
   const planned={};wo.exercises.forEach(function(e){planned[e.ex.id]=1;});
   const exm2=exMap(c),extra=[];
@@ -2888,6 +2897,46 @@ function setSetReps(id,k,v){
   const inp=document.querySelector('input[data-sr="'+id+'"][data-k="'+k+'"]');if(inp&&!(x>0&&x<1000))inp.value='';
   changed();
 }
+function baseSets(who,iso,id){const q=recOf(iso,who),wo=q.r&&q.r.kind==='gym'?buildWorkout(q.cx,who,q.r):null,f=wo&&wo.exercises.find(function(e){return e.ex.id===id;});return f?f.sets:0;}
+function shiftSetMaps(d,id,k,rows){
+  [d.sw,d.sr].forEach(function(m){
+    if(!m||!m[id])return;
+    for(let j=k;j<rows;j++){if(m[id][j+1]>0)m[id][j]=m[id][j+1];else delete m[id][j];}
+    delete m[id][rows];
+  });
+  ['sw','sr'].forEach(function(n){if(d[n]&&d[n][id]&&!Object.keys(d[n][id]).length)delete d[n][id];if(d[n]&&!Object.keys(d[n]).length)delete d[n];});
+}
+function removeSetAt(id,k){
+  const who=S.who,iso=today(),d=dayLog(who,iso,true),n=setsDone(d,id),rows=Math.max(exRows(d,id,baseSets(who,iso,id)),n);
+  if(k<n){toast('Untick the later sets first');return;}
+  if(rows<=1){toast('Use Remove exercise');return;}
+  if(k===n){
+    dropSets(d,id,n-1);
+    const pw=togetherWith(iso,who);
+    if(pw){const pd=dayLog(pw,iso,false);if(pd){dropSets(pd,id,n-1);cleanLog(pw,iso);}}
+  }
+  d.xs=d.xs||{};d.xs[id]=rows-1;
+  shiftSetMaps(d,id,k,rows);
+  (S.openEx=S.openEx||{})[who+id]=true;
+  changed();render(true);
+}
+// finishing saves added/removed sets and removed exercises into the workout for next time; unticked sets alone never change it
+function applyWorkoutEdits(w,iso){
+  const x=dayLog(w,iso,false);if(!x||!(x.xs||(x.xr&&x.xr.length)))return;
+  const q=recOf(iso,w);if(!q.r||q.r.kind!=='gym')return;
+  const type=q.r.type,pr=getPreset(q.cx,type);if(!pr)return;
+  const wo=buildWorkout(q.cx,w,q.r),gone=x.xr||[];let diff=false;
+  const out=[];
+  wo.exercises.forEach(function(e){
+    const id=e.ex.id;
+    if(gone.indexOf(id)>=0){diff=true;return;}
+    const n=exRows(x,id,e.sets),pe=pr.exercises.find(function(p){return p.ex===id;})||{ex:id,lo:e.lo,hi:e.hi};
+    if(n!==e.sets)diff=true;
+    out.push(Object.assign({},pe,{sets:n}));
+  });
+  if(!diff||!out.length)return;
+  S.presets[type]=Object.assign({},pr,{id:type,name:pr.name,exercises:out});
+}
 // ---- actions ----
 const ACT={
   close:function(el){
@@ -2970,6 +3019,24 @@ const ACT={
     if(pw){const pd=dayLog(pw,iso,false);if(pd){dropSets(pd,id,keep);cleanLog(pw,iso);}}
     (S.openEx=S.openEx||{})[who+id]=true;
     cleanLog(who,iso);changed();render(true);
+  },
+  'set-add':function(el){
+    const id=el.dataset.ex,who=S.who,iso=today(),d=dayLog(who,iso,true),n=setsDone(d,id),rows=Math.max(exRows(d,id,baseSets(who,iso,id)),n);
+    d.xs=d.xs||{};d.xs[id]=rows+1;
+    (S.openEx=S.openEx||{})[who+id]=true;
+    changed();render(true);
+  },
+  'ex-rm':function(el){
+    const id=el.dataset.ex;
+    confirmBox('Remove this exercise from the workout?','Remove',function(){
+      const who=S.who,iso=today(),d=dayLog(who,iso,true),pw=togetherWith(iso,who);
+      dropSets(d,id,0);
+      if(pw){const pd=dayLog(pw,iso,false);if(pd){dropSets(pd,id,0);cleanLog(pw,iso);}}
+      d.xr=(d.xr||[]).filter(function(x){return x!==id;}).concat(id);
+      [d.xs,d.wt,d.sw,d.sr].forEach(function(m){if(m)delete m[id];});
+      ['xs','wt','sw','sr'].forEach(function(n){if(d[n]&&!Object.keys(d[n]).length)delete d[n];});
+      changed();render(true);
+    });
   },
   'rest-skip':function(){restEnd=0;restTick();},
   'rest-add':function(){restEnd=(Date.now()>restEnd?Date.now():restEnd)+30000;restDone=0;restTick();},
@@ -3055,6 +3122,7 @@ const ACT={
         if(!x.finished){x.finished=true;x.wk=presetName(q.cx,q.r.type);x.pid=q.r.type;}
         x.min=min;
       });
+      [who].concat(pw?[pw]:[]).forEach(function(w){applyWorkoutEdits(w,iso);});
       dayLog(who,iso,true).rate=c.v;
       ov.remove();changed();render(true);
     },true);
@@ -3069,7 +3137,7 @@ const ACT={
     if(dayDone(c.iso,c.d.who))return;
     const q=recOf(c.iso,c.d.who),targets=[c.d.who];
     S.sched[c.iso]=S.sched[c.iso]||{};
-    targets.forEach(function(w){S.sched[c.iso][w]=Object.assign(S.sched[c.iso][w]||{},{preset:el.dataset.id});});
+    targets.forEach(function(w){S.sched[c.iso][w]=Object.assign(S.sched[c.iso][w]||{},{preset:el.dataset.id});const dl=dayLog(w,c.iso,false);if(dl){delete dl.xs;delete dl.xr;}});
     changed();ov._ctx.render();render(true);
   },
   'edit-preset':function(el){openPreset(el.dataset.id);},
@@ -3321,6 +3389,29 @@ window.addEventListener('orientationchange',function(){setTimeout(lockRotation,1
 window.addEventListener('resize',lockRotation);
 try{if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('portrait').catch(function(){});}catch(_){}
 lockRotation();
+
+// slide a set left to remove it
+(function(){
+  let g=null;
+  document.addEventListener('pointerdown',function(e){
+    const r=e.target.closest&&e.target.closest('.chk[data-srow]');
+    if(!r||e.target.closest('input,button'))return;
+    g={r:r,x:e.clientX,y:e.clientY,dx:0,on:false};
+  });
+  document.addEventListener('pointermove',function(e){
+    if(!g)return;
+    const dx=e.clientX-g.x,dy=e.clientY-g.y;
+    if(!g.on){if(Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)){g=null;return;}if(Math.abs(dx)>12)g.on=true;else return;}
+    g.dx=Math.min(0,dx);g.r.classList.remove('rm');g.r.style.transform='translateX('+g.dx+'px)';g.r.style.opacity=String(Math.max(.25,1+g.dx/260));
+  });
+  function end(){
+    if(!g)return;const t=g;g=null;
+    if(!t.on)return;
+    if(t.dx<-90){removeSetAt(t.r.dataset.srow,+t.r.dataset.k);}
+    else{t.r.classList.add('rm');t.r.style.transform='';t.r.style.opacity='';}
+  }
+  document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end);
+})();
 document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.dataset&&(e.target.dataset.wt!==undefined||e.target.dataset.sw!==undefined||e.target.dataset.sr!==undefined)){e.target.blur();return;}if(e.key==='Escape'&&layer.lastElementChild)layer.lastElementChild.remove();});
 
 Object.assign(ACT,AUTH_ACT);
