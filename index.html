@@ -1301,7 +1301,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.54';
+const APP_V='v8.55';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -1915,7 +1915,7 @@ function exBlock(c,who,ex,e,dl,ox,open,rows,del,pre){
     else tx='<span><span data-rw="'+id+'">'+fmtKg(eff)+'</span> kg ×</span>'+ri;
     h+='<div class="chk"><button class="box'+(on?' on':'')+'" data-act="'+(on?'untick':'tick')+'" data-ex="'+id+'" data-k="'+k+'" aria-label="Set '+k+'"><i>'+(on?'✓':'')+'</i></button><span class="chk-main" style="padding:10px 0"><b>Set '+k+(prId&&prId===id+'#'+k?' <span class="pill good" style="margin-left:6px;padding:2px 8px;font-size:12px">PR</span>':'')+'</b></span><span class="wtx">'+tx+'</span></div>';
   }
-  if(pre)h+='<div style="display:flex;flex-direction:column;gap:8px;padding:10px 0 12px;border-top:1px solid var(--line)"><div style="display:flex;gap:8px"><button class="btn sm soft" data-act="set-add" data-ex="'+id+'" style="flex:1">Add set</button><button class="btn sm soft" data-act="set-rm" data-ex="'+id+'" style="flex:1">Remove set</button></div><button class="btn sm soft" data-act="ex-rm" data-ex="'+id+'">Remove exercise</button></div>';
+  if(pre)h+='<div style="display:flex;gap:6px;padding:10px 0 12px;border-top:1px solid var(--line)"><button class="btn sm soft" data-act="set-add" data-ex="'+id+'" style="flex:1 1 auto;padding:0 6px;font-size:13px;white-space:nowrap">Add set</button><button class="btn sm soft" data-act="set-rm" data-ex="'+id+'" style="flex:1 1 auto;padding:0 6px;font-size:13px;white-space:nowrap">Remove set</button><button class="btn sm soft" data-act="ex-rm" data-ex="'+id+'" style="flex:1.4 1 auto;padding:0 6px;font-size:13px;white-space:nowrap">Remove exercise</button></div>';
   return h+'</div></details>';
 }
 function exRows(dl,id,base){const x=dl&&dl.xs&&+dl.xs[id];return x>0?x:base;}
