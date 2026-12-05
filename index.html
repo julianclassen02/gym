@@ -1288,7 +1288,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.46';
+const APP_V='v8.48';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -1746,6 +1746,17 @@ function render(keep){syncBw();sweepFinished();
   $('#topact').innerHTML=gearBtn();
   view.innerHTML=({week:vWeek,log:vLog,workouts:vWorkouts,progress:vProgress})[S.tab]();
   view.scrollTop=st;
+  if(S.tab==='week'&&!keep&&S.weekOff===0){
+    // open on today, just under the pinned week bar; earlier days are a scroll up
+    const td=view.querySelector('.card.day.today'),nv=view.querySelector('.stick');
+    const pad=view.querySelector('#wk-pad'),cards=view.querySelectorAll('.card.day');
+    if(td&&nv&&pad&&cards.length){
+      // enough room below the last day that today can sit right under the pinned bar
+      const need=view.clientHeight-(nv.offsetHeight+8)-(cards[cards.length-1].getBoundingClientRect().bottom-td.getBoundingClientRect().top);
+      pad.style.height=Math.max(0,need-28)+'px';
+    }
+    if(td&&nv)for(let i=0;i<2;i++)view.scrollTop+=td.getBoundingClientRect().top-(nv.getBoundingClientRect().bottom+8);
+  }
   wakeSync();
   const so=document.querySelector('.overlay.settings'),fa=document.activeElement;
   if(so&&!(fa&&so.contains(fa)&&/INPUT|SELECT|TEXTAREA/.test(fa.tagName)))so._ctx.render();
@@ -1786,11 +1797,11 @@ function vWeek(){
   const base=weekBase(),c=CX(),W=planWeek(S,c,base),t=today(),m=me();
   let h='<div class="stack">';
     if(false)h+='<div class="banner info"><b>No shifts yet.</b> Add your calendar link in Settings, or tap a name on any day to add them.</div>';
-  if(weighDue(m)&&S.profiles[m].cal)h+='<div class="banner info"><b>Weekly weigh-in</b> is due. <button class="btn sm soft" data-act="weigh" style="margin-top:6px">Add weight</button></div>';
+  if(weighDue(m)&&S.profiles[m].cal)h+='<div class="banner info" style="position:relative;z-index:5"><b>Weekly weigh-in</b> is due. <button class="btn sm soft" data-act="weigh" style="margin-top:6px">Add weight</button></div>';
   const labelRange=fmtShort(base)+' – '+fmtShort(addDays(base,6));
-  h+='<div class="wknav"><button class="icon-btn" data-act="wk" data-d="-1" aria-label="Previous week"'+(S.weekOff<=wkMin()?' disabled style="opacity:.3"':'')+'>‹</button><button class="wk-mid" data-act="this-week"><b>'+labelRange+'</b><span>'+(S.weekOff===0?'This week':S.weekOff===1?'Next week':S.weekOff===-1?'Last week':(S.weekOff>0?S.weekOff+' weeks ahead':-S.weekOff+' weeks ago'))+'</span></button><button class="icon-btn" data-act="wk" data-d="1" aria-label="Next week">›</button></div>';
+  h+='<div class="stick"><div class="wknav"><button class="icon-btn" data-act="wk" data-d="-1" aria-label="Previous week"'+(S.weekOff<=wkMin()?' disabled style="opacity:.3"':'')+'>‹</button><button class="wk-mid" data-act="this-week"><b>'+labelRange+'</b><span>'+(S.weekOff===0?'This week':S.weekOff===1?'Next week':S.weekOff===-1?'Last week':(S.weekOff>0?S.weekOff+' weeks ahead':-S.weekOff+' weeks ago'))+'</span></button><button class="icon-btn" data-act="wk" data-d="1" aria-label="Next week">›</button></div></div>';
   W.plan.forEach(function(d){h+=dayCard(d,c);});
-  h+='</div>';
+  h+='<div id="wk-pad"></div></div>';
   return h;
 }
 function dayCard(d,c){
