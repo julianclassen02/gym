@@ -1285,7 +1285,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.37';
+const APP_V='v8.38';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -1820,12 +1820,18 @@ function nextRec(c,who,ex,pe,before){
   if(h.length){
     const b=bestSet(h[0].entries)||h[0].entries[0];w=+b.w||0;const pr=+b.r||pe.lo;r=pr;prev={w:w,r:pr};
     if(sec){r=pr>=pe.hi?pr+10:Math.min(pr+5,pe.hi);}
-    else if(w>0&&pr>=pe.hi){
-      // how hard that session felt (1-10) adjusts the usual jump: 8+ hold, 5-7 normal, 1-4 a bigger step
+    else{
+      // how hard that session felt (1-10): 9-10 holds the reps, and at the top of the range 8+ holds the weight
       const L=c.logs&&c.logs[who]&&c.logs[who][h[0].iso],rt=L?+L.rate:0;
-      if(rt>=8){/* hold the weight */}
-      else{w+=rt>=1&&rt<=4?(ex.lower?7.5:5):(ex.lower?5:2.5);r=pe.lo;}
-    }else r=pr<pe.hi?pr+1:pr;
+      if(w>0&&pr>=pe.hi){
+        if(rt<8){
+          // step scales with the load (about 2.5%, lower body 5%, double when it felt easy), rounded to what you can load
+          const g=ex.equip==='home'||/dumbbell|kettlebell/i.test(ex.name)?2.5:1.25,st=Math.max(g,Math.round(w*(ex.lower?.05:.025)*(rt>=1&&rt<=4?2:1)/g)*g),nw=Math.round((w+st)/g)*g;
+          // each rep is worth about 2.75% of the load, so re-enter that many reps lower
+          r=Math.max(pe.lo,Math.round(pr-(nw/w-1)*100/2.75));w=nw;
+        }
+      }else r=pr<pe.hi?(rt>=9?pr:pr+1):pr;
+    }
   }
   if(!(w>0)){const sl=ex.equip==='home'?null:suggestLoad(c,who,ex,pe.lo+1);if(sl){w=sl.kg;est=!h.length||sl.est;}else if(ex.equip==='home'&&ex.kb)w=(c.kit&&c.kit.kb)||12;}
   if(r==null)r=sec?pe.lo:pe.lo+1;
