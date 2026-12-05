@@ -401,8 +401,6 @@ div.rec.ro{cursor:default;pointer-events:none}
 
 details.dd.done{background:var(--accent-soft)}
 .ck{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--accent);color:var(--paper);font-size:11px;font-style:normal;margin-right:8px;vertical-align:1px}
-.chk[data-srow]{touch-action:pan-y;background:transparent}
-.chk.rm{transition:transform .2s,opacity .2s}
 
 #rot{display:none}
 @media (orientation:landscape) and (max-height:520px){
@@ -1303,7 +1301,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.53';
+const APP_V='v8.54';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -1915,9 +1913,9 @@ function exBlock(c,who,ex,e,dl,ox,open,rows,del,pre){
     if(!hasW)tx=ri+(per?'<span>'+per+'</span>':'');
     else if(edit)tx='<span class="wbox"><input class="wi sm" inputmode="decimal" data-sw="'+id+'" data-k="'+k+'" placeholder="'+fmtKg(eff)+'" value="'+(sw?fmtKg(sw):'')+'" aria-label="Weight for set '+k+'"><i>kg</i></span><span>×</span>'+ri;
     else tx='<span><span data-rw="'+id+'">'+fmtKg(eff)+'</span> kg ×</span>'+ri;
-    h+='<div class="chk"'+(pre?' data-srow="'+id+'" data-k="'+k+'"':'')+'><button class="box'+(on?' on':'')+'" data-act="'+(on?'untick':'tick')+'" data-ex="'+id+'" data-k="'+k+'" aria-label="Set '+k+'"><i>'+(on?'✓':'')+'</i></button><span class="chk-main" style="padding:10px 0"><b>Set '+k+(prId&&prId===id+'#'+k?' <span class="pill good" style="margin-left:6px;padding:2px 8px;font-size:12px">PR</span>':'')+'</b></span><span class="wtx">'+tx+'</span></div>';
+    h+='<div class="chk"><button class="box'+(on?' on':'')+'" data-act="'+(on?'untick':'tick')+'" data-ex="'+id+'" data-k="'+k+'" aria-label="Set '+k+'"><i>'+(on?'✓':'')+'</i></button><span class="chk-main" style="padding:10px 0"><b>Set '+k+(prId&&prId===id+'#'+k?' <span class="pill good" style="margin-left:6px;padding:2px 8px;font-size:12px">PR</span>':'')+'</b></span><span class="wtx">'+tx+'</span></div>';
   }
-  if(pre)h+='<div style="display:flex;gap:8px;padding:10px 0 12px;border-top:1px solid var(--line)"><button class="btn sm soft" data-act="set-add" data-ex="'+id+'" style="flex:1">Add set</button><button class="btn sm soft" data-act="ex-rm" data-ex="'+id+'" style="flex:1">Remove exercise</button></div>';
+  if(pre)h+='<div style="display:flex;flex-direction:column;gap:8px;padding:10px 0 12px;border-top:1px solid var(--line)"><div style="display:flex;gap:8px"><button class="btn sm soft" data-act="set-add" data-ex="'+id+'" style="flex:1">Add set</button><button class="btn sm soft" data-act="set-rm" data-ex="'+id+'" style="flex:1">Remove set</button></div><button class="btn sm soft" data-act="ex-rm" data-ex="'+id+'">Remove exercise</button></div>';
   return h+'</div></details>';
 }
 function exRows(dl,id,base){const x=dl&&dl.xs&&+dl.xs[id];return x>0?x:base;}
@@ -3055,6 +3053,10 @@ const ACT={
     (S.openEx=S.openEx||{})[who+id]=true;
     changed();render(true);
   },
+  'set-rm':function(el){
+    const id=el.dataset.ex,who=S.who,iso=today(),d=dayLog(who,iso,false)||{entries:[]},n=setsDone(d,id),rows=Math.max(exRows(d,id,baseSets(who,iso,id)),n);
+    removeSetAt(id,rows);
+  },
   'ex-rm':function(el){
     const id=el.dataset.ex;
     confirmBox('Remove this exercise from the workout?','Remove',function(){
@@ -3419,28 +3421,6 @@ window.addEventListener('resize',lockRotation);
 try{if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('portrait').catch(function(){});}catch(_){}
 lockRotation();
 
-// slide a set left to remove it
-(function(){
-  let g=null;
-  document.addEventListener('pointerdown',function(e){
-    const r=e.target.closest&&e.target.closest('.chk[data-srow]');
-    if(!r||e.target.closest('input,button'))return;
-    g={r:r,x:e.clientX,y:e.clientY,dx:0,on:false};
-  });
-  document.addEventListener('pointermove',function(e){
-    if(!g)return;
-    const dx=e.clientX-g.x,dy=e.clientY-g.y;
-    if(!g.on){if(Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)){g=null;return;}if(Math.abs(dx)>12)g.on=true;else return;}
-    g.dx=Math.min(0,dx);g.r.classList.remove('rm');g.r.style.transform='translateX('+g.dx+'px)';g.r.style.opacity=String(Math.max(.25,1+g.dx/260));
-  });
-  function end(){
-    if(!g)return;const t=g;g=null;
-    if(!t.on)return;
-    if(t.dx<-90){removeSetAt(t.r.dataset.srow,+t.r.dataset.k);}
-    else{t.r.classList.add('rm');t.r.style.transform='';t.r.style.opacity='';}
-  }
-  document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end);
-})();
 document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.dataset&&(e.target.dataset.wt!==undefined||e.target.dataset.sw!==undefined||e.target.dataset.sr!==undefined)){e.target.blur();return;}if(e.key==='Escape'&&layer.lastElementChild)layer.lastElementChild.remove();});
 
 Object.assign(ACT,AUTH_ACT);
