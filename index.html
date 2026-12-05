@@ -1285,7 +1285,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.39';
+const APP_V='v8.40';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -1877,8 +1877,7 @@ function exBlock(c,who,ex,e,dl,ox,open,rows,del){
   else h+='<small class="muted">'+(hasW?fmtKg(eff)+' kg · ':'')+sr+'</small>';
   h+=x;
   h+='</summary><div class="ddb" style="padding:0;gap:0">';
-  h+='<div class="nxt" style="padding:10px 0 0"><span class="muted">Range '+(e.lo===e.hi?e.lo:e.lo+'–'+e.hi)+(sec?' s':' reps')+'</span></div>';
-  {const nr=nextRec(c,who,ex,e);if(nr.prev){const dg=daysBetween(nr.prev.iso,today()),ago=dg<=0?'today':dg===1?'yesterday':dg+' days ago',lt=nr.prev.w>0?fmtKg(nr.prev.w)+' kg × '+nr.prev.r:nr.prev.r+(sec?' s':' reps');h+='<div class="nxt muted" style="padding:10px 0">Last time: '+esc(lt)+' · '+ago+'</div>';}}
+  {const nr=nextRec(c,who,ex,e);if(nr.prev){const dg=daysBetween(nr.prev.iso,today()),ago=dg<=0?'today':dg===1?'yesterday':dg+' days ago',lt=nr.prev.w>0?fmtKg(nr.prev.w)+' kg × '+nr.prev.r:nr.prev.r+(sec?' s':' reps');h+='<div class="nxt muted" style="padding:10px 0">Last time ('+ago+') '+esc(lt)+'</div>';}}
   for(let k=1;k<=rows;k++){
     const on=k<=n,sw=dl.sw&&dl.sw[id]&&+dl.sw[id][k]>0?+dl.sw[id][k]:0,rv=dl.sr&&dl.sr[id]&&+dl.sr[id][k]>0?+dl.sr[id][k]:0;
     const ri='<span class="wbox"><input class="wi sm" inputmode="numeric" data-sr="'+id+'" data-k="'+k+'" placeholder="'+df.r+'" value="'+(rv||'')+'" aria-label="Reps for set '+k+'"><i>'+(sec?'s':'reps')+'</i></span>';
