@@ -409,6 +409,10 @@ details.dd.done{background:var(--accent-soft)}
   #rot{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:var(--paper);color:var(--accent-text,var(--ink));font-family:var(--font-display)}
 }
 
+.rec.ro{opacity:.72}
+.day.past .rec.ro{opacity:1}
+div.who{cursor:default}
+
 </style>
 </head>
 <body>
@@ -1294,7 +1298,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.50';
+const APP_V='v8.51';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -1797,7 +1801,8 @@ function recText(r,c,who){
 function shiftTile(a,who,iso){
   const cls=a.needsTimes?'need':(a.state==='off'||a.state==='away'&&false)?'off':who2cls(who);
   const c2=a.state==='off'?'off':a.needsTimes?'need':who2cls(who);
-  return '<button class="who '+c2+'" data-act="shift" data-iso="'+iso+'" data-who="'+who+'"><small>'+PN[who]+'</small><span>'+esc(a.label)+'</span></button>';
+  const mine=who===me(),tg=mine?'button':'div';
+  return '<'+tg+' class="who '+c2+'"'+(mine?' data-act="shift" data-iso="'+iso+'" data-who="'+who+'"':'')+'><small>'+PN[who]+'</small><span>'+esc(a.label)+'</span></'+tg+'>';
 }
 function vWeek(){
   const base=weekBase(),c=CX(),W=planWeek(S,c,base),t=today(),m=me();
@@ -2980,7 +2985,7 @@ const ACT={
   wk:function(el){S.weekOff=Math.max(wkMin(),S.weekOff+ +el.dataset.d);render(true);},
   'this-week':function(){S.weekOff=0;render();},
   filter:function(el){S.filter=el.dataset.val;render(true);},
-  shift:function(el){openDay(el.dataset.iso,el.dataset.who);},
+  shift:function(el){if(el.dataset.who!==me())return;openDay(el.dataset.iso,el.dataset.who);},
   'save-day':function(el){const c=el.closest('.overlay')._ctx;if(JSON.stringify(c.d)===c.snap){closeSheet(el);return;}saveDay(c,false);},
   rec:function(el){openRec(el.dataset.iso,el.dataset.who);},
   'log-change':function(el){
