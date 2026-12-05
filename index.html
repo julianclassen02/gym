@@ -1285,7 +1285,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.35';
+const APP_V='v8.36';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -1834,7 +1834,7 @@ function nextRec(c,who,ex,pe,before){
 function logDefaults(c,who,ex,pe){const n=nextRec(c,who,ex,pe);return {w:n.w,r:n.r};}
 function nextLine(n,ex){
   const sec=ex.unit==='sec',u=sec?' s':' reps',tgt=(n.w>0?fmtKg(n.w)+' kg × '+n.r:n.r+u);
-  return {next:'Next: '+(n.est?'about ':'')+tgt,prev:n.prev?'Last: '+(n.prev.w>0?fmtKg(n.prev.w)+' kg × '+n.prev.r:n.prev.r+u):''};
+  return {next:n.prev?'Next: '+tgt:'',prev:n.prev?'Last: '+(n.prev.w>0?fmtKg(n.prev.w)+' kg × '+n.prev.r:n.prev.r+u):''};
 }
 function fmtKg(x){return String(Math.round(x*100)/100);}
 // weight for set k today: the exercise weight, or that set's own weight when set to "per set"
@@ -1870,7 +1870,7 @@ function exBlock(c,who,ex,e,dl,ox,open,rows,del){
   else h+='<small class="muted">'+(hasW?fmtKg(eff)+' kg · ':'')+sr+'</small>';
   h+=x;
   h+='</summary><div class="ddb" style="padding:0;gap:0">';
-  {const nl=nextLine(nextRec(c,who,ex,e),ex);h+='<div class="nxt" style="display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)"><b>'+esc(nl.next)+'</b><span class="muted">'+esc(nl.prev)+'</span></div>';}
+  {const nr=nextRec(c,who,ex,e),nl=nextLine(nr,ex);if(nr.prev)h+='<div class="nxt" style="display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)"><b>'+esc(nl.next)+'</b><span class="muted">'+esc(nl.prev)+'</span></div>';}
   for(let k=1;k<=rows;k++){
     const on=k<=n,sw=dl.sw&&dl.sw[id]&&+dl.sw[id][k]>0?+dl.sw[id][k]:0,u=sec?'':' reps';
     let tx;
@@ -2614,7 +2614,9 @@ function exLine(e,who,cx,iso){
   const x=e.ex,sec=x.unit==='sec';
   const reps=sec?e.lo+'–'+e.hi+' s':(e.lo===e.hi?e.lo:e.lo+'–'+e.hi);
   let h='<div class="ex"><div class="t"><b>'+esc(x.name)+'</b><span>'+e.sets+' × '+reps+'</span></div>';
-  {const nl=nextLine(nextRec(cx,who,x,e,iso),x);h+='<small class="hint">'+esc(nl.next)+(nl.prev?' · '+esc(nl.prev):'')+'</small>';}
+  {const nr=nextRec(cx,who,x,e,iso),nl=nextLine(nr,x);
+    if(nr.prev)h+='<small class="hint">'+esc(nl.next)+' · '+esc(nl.prev)+'</small>';
+    else if(nr.w>0)h+='<small>About '+fmtKg(nr.w)+' kg</small>';}
   if(e.note)h+='<small>'+esc(e.note)+'</small>';
   return h+'</div>';
 }
