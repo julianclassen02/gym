@@ -1288,7 +1288,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.44';
+const APP_V='v8.45';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -1945,7 +1945,7 @@ function vLog(){
   wo.exercises.forEach(function(e){const n=setsDone(dl,e.ex.id),rows=Math.max(exRows(dl,e.ex.id,e.sets),n);tot+=rows;got+=Math.min(n,rows);});
   const pct=tot?Math.round(100*got/tot):0;
   h+='<div class="logprog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'"><div class="lp-bar"><i style="width:'+pct+'%"></i></div><b>'+pct+'%</b></div>';
-  h+='<div class="logwo" style="display:flex;align-items:center;justify-content:space-between;gap:8px"><h3>'+esc(presetName(c,r.type))+'</h3>'+(dl.entries.length?'':'<button class="btn sm soft" data-act="log-change" data-iso="'+iso+'">Change</button>')+'</div>';
+  h+='<div class="logwo"><h3>'+esc(presetName(c,r.type))+'</h3></div>';
   const anyOpen=wo.exercises.some(function(e){return ox[who+e.ex.id];});
   let first=true;
   wo.exercises.forEach(function(e){
