@@ -283,7 +283,7 @@ details.dd details.sub>summary{font-family:inherit;font-weight:400;font-size:16p
 
 .wbox{display:inline-flex;align-items:center;gap:4px}
 .wbox i{font-style:normal;color:var(--muted);font-size:15px;font-weight:400}
-.wi{width:62px;min-height:38px;padding:0 8px;text-align:right;border:1px solid var(--line);border-radius:10px;background:var(--paper);font-family:inherit;font-weight:400;font-size:15px;color:var(--ink)}
+.wi{width:62px;min-height:38px;padding:0 8px;text-align:right;border:1px solid var(--line);border-radius:10px;background:var(--paper);font-family:inherit;font-weight:400;font-size:16px;color:var(--ink)}
 .wi::placeholder{color:var(--muted);opacity:1}
 details.dd summary{gap:8px}
 details.dd summary .nm{flex:1;min-width:64px;font-size:16px;line-height:1.2}
@@ -1288,7 +1288,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.42';
+const APP_V='v8.43';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
