@@ -1288,7 +1288,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.45';
+const APP_V='v8.46';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -1903,19 +1903,20 @@ function nextWorkout(who,from){
   return null;
 }
 function daysBetween(a,b){return Math.round((parseISO(b)-parseISO(a))/86400000);}
-function vNext(who,iso,dl){
+function vNext(who,iso,dl,now){
   let h='<div class="stack">';
   if(dl&&dl.finished){
     h+='<div class="card logdone"><div class="ld-t">Workout complete</div><div class="muted">'+esc(dl.wk||'Workout')+[dl.min>0?' · '+dl.min+' min':'',dl.rate>0?' · intensity '+dl.rate+'/10':''].join('')+'</div></div>';
   }
-  const nx=nextWorkout(who,iso);
+  let nx=nextWorkout(who,iso);
+  if(now){const q=recOf(iso,who);nx={iso:iso,r:q.r,c:q.cx};}
   if(!nx)return h+'<div class="card nextwo"><div class="nw-t">No workouts planned</div></div></div>';
   const n=daysBetween(iso,nx.iso),r=nx.r,wo=buildWorkout(nx.c,who,r);
-  const when=n===1?'tomorrow':'in '+n+' days',t=r.from!=null?hm(r.from)+'–'+hm(r.to):'';
+  const when=now?'today':n===1?'tomorrow':'in '+n+' days',t=r.from!=null?hm(r.from)+'–'+hm(r.to):'';
   h+='<div class="card nextwo"><div class="nw-k">Next workout</div><div class="nw-t">'+when+'</div>'
     +'<div class="nw-n">'+esc(presetName(nx.c,r.type))+'</div>'
     +'<div class="muted">'+[fmtDate(nx.iso),t,(r.mlog?'':'~')+r.mins+' min',wo.exercises.length+' exercises',r.together?'with '+PN[otherOf(who)]:''].filter(Boolean).join(' · ')+'</div>'
-    +'<button class="btn sm soft" style="margin-top:12px" data-act="log-change" data-iso="'+nx.iso+'">Change workout</button></div>';
+    +'<button class="btn sm soft" style="margin-top:12px" data-act="log-change" data-iso="'+nx.iso+'">Change workout</button>'+(now?'<button class="btn block" style="margin-top:8px" data-act="log-start">Start logging</button>':'')+'</div>';
   return h+'</div>';
 }
 function vLog(){
@@ -1938,6 +1939,7 @@ function vLog(){
     return h+'</div>';
   }
   if(!r||r.kind!=='gym')return vNext(who,iso,null);
+  if(!dl.entries.length&&!dl.xs&&!dl.xr&&!(S.started&&S.started[who+iso]))return vNext(who,iso,null,true);
   const wo=buildWorkout(c,who,r);
   let tot=0,got=0;
   const gone=dl.xr||[];
@@ -2969,6 +2971,7 @@ const ACT={
     S.tab='week';S.weekOff=Math.round((parseISO(mondayISO(iso))-parseISO(mondayISO(today())))/(7*86400000));
     render();openRec(iso,me());
   },
+  'log-start':function(){(S.started=S.started||{})[S.who+today()]=true;render(true);},
   'rec-log':function(el){
     const c=el.closest('.overlay')._ctx,q=recOf(c.iso,c.d.who),who=me(),t=today();
     if(c.iso!==t)return;
@@ -2978,6 +2981,7 @@ const ACT={
       const d=dayLog(who,t,false);if(d&&d.own){delete d.own;delete d.exs;cleanLog(who,t);}
       changed();
     }
+    (S.started=S.started||{})[who+t]=true;
     S.logDate=t;S.draft={ex:null,w:'',r:''};S.tab='log';$$('.overlay').forEach(function(o){o.remove();});render();},
   weigh:function(){openWeigh();},
   'save-weight':function(el){
