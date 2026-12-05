@@ -1285,7 +1285,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.36';
+const APP_V='v8.37';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -1844,6 +1844,7 @@ function setWeight(d,id,k,df){
   const t=d&&d.wt&&+d.wt[id];
   return t>0?t:(df?df.w:0);
 }
+function setRepsOf(d,id,k,df){const s=d&&d.sr&&d.sr[id]&&+d.sr[id][k];return s>0?s:df.r;}
 function setsDone(dl,id){return dl.entries.filter(function(e){return e.ex===id;}).reduce(function(t,e){return t+(+e.n||1);},0);}
 function woSelect(c,cur,act,own,run,rest){
   return '<select class="sel" data-sel="'+act+'" aria-label="Choose workout">'+(cur?'':'<option value="" selected disabled>Choose workout</option>')
@@ -1870,13 +1871,15 @@ function exBlock(c,who,ex,e,dl,ox,open,rows,del){
   else h+='<small class="muted">'+(hasW?fmtKg(eff)+' kg · ':'')+sr+'</small>';
   h+=x;
   h+='</summary><div class="ddb" style="padding:0;gap:0">';
+  h+='<div class="nxt" style="padding:10px 0 0"><span class="muted">Range '+(e.lo===e.hi?e.lo:e.lo+'–'+e.hi)+(sec?' s':' reps')+'</span></div>';
   {const nr=nextRec(c,who,ex,e),nl=nextLine(nr,ex);if(nr.prev)h+='<div class="nxt" style="display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)"><b>'+esc(nl.next)+'</b><span class="muted">'+esc(nl.prev)+'</span></div>';}
   for(let k=1;k<=rows;k++){
-    const on=k<=n,sw=dl.sw&&dl.sw[id]&&+dl.sw[id][k]>0?+dl.sw[id][k]:0,u=sec?'':' reps';
+    const on=k<=n,sw=dl.sw&&dl.sw[id]&&+dl.sw[id][k]>0?+dl.sw[id][k]:0,rv=dl.sr&&dl.sr[id]&&+dl.sr[id][k]>0?+dl.sr[id][k]:0;
+    const ri='<span class="wbox"><input class="wi sm" inputmode="numeric" data-sr="'+id+'" data-k="'+k+'" placeholder="'+df.r+'" value="'+(rv||'')+'" aria-label="Reps for set '+k+'"><i>'+(sec?'s':'reps')+'</i></span>';
     let tx;
-    if(!hasW)tx=rep+u+per;
-    else if(edit)tx='<span class="wbox"><input class="wi sm" inputmode="decimal" data-sw="'+id+'" data-k="'+k+'" placeholder="'+fmtKg(eff)+'" value="'+(sw?fmtKg(sw):'')+'" aria-label="Weight for set '+k+'"><i>kg</i></span><span>· '+rep+u+per+'</span>';
-    else tx='<span><span data-rw="'+id+'">'+fmtKg(eff)+'</span> kg · '+rep+u+per+'</span>';
+    if(!hasW)tx=ri+(per?'<span>'+per+'</span>':'');
+    else if(edit)tx='<span class="wbox"><input class="wi sm" inputmode="decimal" data-sw="'+id+'" data-k="'+k+'" placeholder="'+fmtKg(eff)+'" value="'+(sw?fmtKg(sw):'')+'" aria-label="Weight for set '+k+'"><i>kg</i></span><span>×</span>'+ri;
+    else tx='<span><span data-rw="'+id+'">'+fmtKg(eff)+'</span> kg ×</span>'+ri;
     h+='<div class="chk"><button class="box'+(on?' on':'')+'" data-act="'+(on?'untick':'tick')+'" data-ex="'+id+'" data-k="'+k+'" aria-label="Set '+k+'"><i>'+(on?'✓':'')+'</i></button><span class="chk-main" style="padding:10px 0"><b>Set '+k+(prId&&prId===id+'#'+k?' <span class="pill good" style="margin-left:6px;padding:2px 8px;font-size:12px">PR</span>':'')+'</b></span><span class="wtx">'+tx+'</span></div>';
   }
   return h+'</div></details>';
@@ -2823,7 +2826,7 @@ function addSets(w,iso,id,k,df){
     const n=setsDone(d,id)+1,sid=id+'#'+n;
     if(d.entries.some(function(e){return e.id===sid;}))break;
     delete d.del[sid];
-    d.entries.push({id:sid,ex:id,w:setWeight(d,id,n,df),r:df.r,n:1,t:Date.now()});
+    d.entries.push({id:sid,ex:id,w:setWeight(d,id,n,df),r:setRepsOf(d,id,n,df),n:1,t:Date.now()});
   }
   if(!Object.keys(d.del).length)delete d.del;
   delete d.finished;
@@ -2872,7 +2875,14 @@ function setSetWeight(id,k,v){
   const inp=document.querySelector('input[data-sw="'+id+'"][data-k="'+k+'"]');if(inp&&!x)inp.value='';
   changed();
 }
-
+function setSetReps(id,k,v){
+  const who=S.who,iso=today(),d=dayLog(who,iso,true),x=Math.round(num(String(v)));
+  d.sr=d.sr||{};d.sr[id]=d.sr[id]||{};if(x>0&&x<1000)d.sr[id][k]=x;else delete d.sr[id][k];
+  if(!Object.keys(d.sr[id]).length)delete d.sr[id];if(!Object.keys(d.sr).length)delete d.sr;
+  const e=setEntries(d,id)[k-1];if(e)e.r=setRepsOf(d,id,k,dayDefault(who,iso,id));
+  const inp=document.querySelector('input[data-sr="'+id+'"][data-k="'+k+'"]');if(inp&&!(x>0&&x<1000))inp.value='';
+  changed();
+}
 // ---- actions ----
 const ACT={
   close:function(el){
@@ -2982,7 +2992,7 @@ const ACT={
     const go=function(){
       const pw=(d.own&&!d.finished)?null:togetherWith(iso,who);
       dropSets(d,id,0);d.exs=(d.exs||[]).filter(function(x){return x!==id;});
-      [d.wt,d.sw].forEach(function(m){if(m)delete m[id];});
+      [d.wt,d.sw,d.sr].forEach(function(m){if(m)delete m[id];});
       if(pw){const pd=dayLog(pw,iso,false);if(pd){dropSets(pd,id,0);cleanLog(pw,iso);}}
       cleanLog(who,iso);changed();render(true);
     };
@@ -3251,6 +3261,7 @@ document.addEventListener('change',function(e){
   const el=e.target;
   if(el.dataset&&el.dataset.wt!==undefined){setExWeight(el.dataset.wt,el.value);return;}
   if(el.dataset&&el.dataset.sw!==undefined){setSetWeight(el.dataset.sw,+el.dataset.k,el.value);return;}
+  if(el.dataset&&el.dataset.sr!==undefined){setSetReps(el.dataset.sr,+el.dataset.k,el.value);return;}
   if(el.dataset&&el.dataset.sel&&ACT[el.dataset.sel]){el.dataset.id=el.value;ACT[el.dataset.sel](el);return;}
   if(el.dataset&&el.dataset.bind&&(el.type==='checkbox'||el.tagName==='SELECT'))bindVal(el,el.type==='checkbox'?el.checked:el.value);
   if(el.dataset&&el.dataset.tsave){const ov=el.closest('.overlay');if(ov){bindVal(el,el.value);if(ov._ctx.d.start==null)ov._ctx.d.start=$('#tm-s',ov).value;saveTimeFrom(ov);}}
@@ -3305,7 +3316,7 @@ window.addEventListener('orientationchange',function(){setTimeout(lockRotation,1
 window.addEventListener('resize',lockRotation);
 try{if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('portrait').catch(function(){});}catch(_){}
 lockRotation();
-document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.dataset&&(e.target.dataset.wt!==undefined||e.target.dataset.sw!==undefined)){e.target.blur();return;}if(e.key==='Escape'&&layer.lastElementChild)layer.lastElementChild.remove();});
+document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.dataset&&(e.target.dataset.wt!==undefined||e.target.dataset.sw!==undefined||e.target.dataset.sr!==undefined)){e.target.blur();return;}if(e.key==='Escape'&&layer.lastElementChild)layer.lastElementChild.remove();});
 
 Object.assign(ACT,AUTH_ACT);
 function init(){
