@@ -1274,11 +1274,9 @@ function buildWorkout(ctx,who,rec){
   const exm=exMap(ctx),type=rec.type||'fullA',pr=getPreset(ctx,type)||defaultPreset(ctx,'fullA');
   const boost=(ctx.boost&&ctx.boost[who])||0;
   const out={title:pr.name,type:type,kind:'gym',mins:rec.mins,exercises:[],notes:[]};
-  const plan=DEF_PRESETS.indexOf(type)>=0&&!(ctx.presets&&ctx.presets[type])?setPlan(ctx,who):null;
   pr.exercises.forEach(function(pe,i){
     const ex=exm[pe.ex];if(!ex)return;
     let n=+pe.sets||3;
-    if(plan&&plan[type]&&plan[type][i]!=null)n=plan[type][i];
     out.exercises.push({ex:ex,sets:n,lo:+pe.lo||8,hi:+pe.hi||+pe.lo||12});
   });
   return out;
@@ -1290,7 +1288,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.41';
+const APP_V='v8.42';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
