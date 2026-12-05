@@ -414,6 +414,9 @@ details.dd.done{background:var(--accent-soft)}
 div.who{cursor:default}
 div.who{opacity:.72}
 .day.past div.who{opacity:1}
+.logprog::before{content:'';position:absolute;left:-16px;right:-16px;bottom:100%;height:24px;background:var(--paper)}
+.logprog::before{background:radial-gradient(120% 46% at 50% -8%,var(--glow),transparent 70%) fixed,var(--paper)}
+:root[data-me="viv"] .logprog::before{background:radial-gradient(120% 46% at 50% -8%,rgba(207,138,147,.28),transparent 70%) fixed,var(--paper)}
 
 </style>
 </head>
@@ -1300,7 +1303,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.52';
+const APP_V='v8.53';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
