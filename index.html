@@ -404,9 +404,15 @@ details.dd.done{background:var(--accent-soft)}
 .chk[data-srow]{touch-action:pan-y;background:transparent}
 .chk.rm{transition:transform .2s,opacity .2s}
 
+#rot{display:none}
+@media (orientation:landscape) and (max-height:520px){
+  #rot{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:var(--paper);color:var(--accent-text,var(--ink));font-family:var(--font-display)}
+}
+
 </style>
 </head>
 <body>
+<div id="rot" aria-hidden="true"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg><b>Turn your phone upright</b></div>
 <div class="app">
   <header class="top"><div><h1 id="ttl">Schedule</h1><div class="sub" id="sub"></div></div><div id="topact"></div></header>
   <main id="view" aria-live="polite"></main>
@@ -1288,7 +1294,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.49';
+const APP_V='v8.50';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
