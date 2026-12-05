@@ -1301,7 +1301,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.55';
+const APP_V='v8.56';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -1896,9 +1896,9 @@ function sideUnit(ex){
 }
 function exBlock(c,who,ex,e,dl,ox,open,rows,del,pre){
   const id=ex.id,sec=ex.unit==='sec',df=logDefaults(c,who,ex,e),n=setsDone(dl,id);
-  const wt=dl.wt&&+dl.wt[id]>0?+dl.wt[id]:0,hasW=df.w>0||wt>0,edit=hasW&&ex.equip!=='home',eff=wt||df.w;
+  const wt=dl.wt&&+dl.wt[id]>0?+dl.wt[id]:0,lock=!!S.lock,hasW=df.w>0||wt>0,edit=hasW&&ex.equip!=='home'&&!lock,eff=wt||df.w;
   const su=sideUnit(ex),per=su?' per '+su:'',rep=df.r+(sec?' s':''),sr=((pre?rows:e.sets)||rows)+' × '+rep+per,done=!!pre&&n>0&&n>=rows;
-  const x=del?'<button class="icon-btn" data-act="ex-del" data-ex="'+id+'" aria-label="Remove exercise">×</button>':'';
+  const x=del&&!lock?'<button class="icon-btn" data-act="ex-del" data-ex="'+id+'" aria-label="Remove exercise">×</button>':'';
   const prId=dl.entries.length?prSet(c,who,S.logDate,id):null;
   let h='<details class="dd'+(done?' done':'')+'" data-ex="'+id+'"'+(open?' open':'')+'><summary><span class="nm">'+(done?'<i class="ck" aria-label="Completed">✓</i>':'')+esc(ex.name)+'</span>';
   if(edit)h+='<span class="wbox"><input class="wi" inputmode="decimal" data-wt="'+id+'" placeholder="'+fmtKg(df.w)+'" value="'+(wt?fmtKg(wt):'')+'" aria-label="Weight in kg"><i>kg</i></span><small class="muted">'+sr+'</small>';
@@ -1910,12 +1910,13 @@ function exBlock(c,who,ex,e,dl,ox,open,rows,del,pre){
     const on=k<=n,sw=dl.sw&&dl.sw[id]&&+dl.sw[id][k]>0?+dl.sw[id][k]:0,rv=dl.sr&&dl.sr[id]&&+dl.sr[id][k]>0?+dl.sr[id][k]:0;
     const ri='<span class="wbox"><input class="wi sm" inputmode="numeric" data-sr="'+id+'" data-k="'+k+'" placeholder="'+df.r+'" value="'+(rv||'')+'" aria-label="Reps for set '+k+'"><i>'+(sec?'s':'reps')+'</i></span>';
     let tx;
-    if(!hasW)tx=ri+(per?'<span>'+per+'</span>':'');
+    if(lock){const rr=(rv||df.r)+(sec?' s':' reps');tx=hasW?'<span>'+fmtKg(sw||eff)+' kg × '+rr+'</span>':'<span>'+rr+per+'</span>';}
+    else if(!hasW)tx=ri+(per?'<span>'+per+'</span>':'');
     else if(edit)tx='<span class="wbox"><input class="wi sm" inputmode="decimal" data-sw="'+id+'" data-k="'+k+'" placeholder="'+fmtKg(eff)+'" value="'+(sw?fmtKg(sw):'')+'" aria-label="Weight for set '+k+'"><i>kg</i></span><span>×</span>'+ri;
     else tx='<span><span data-rw="'+id+'">'+fmtKg(eff)+'</span> kg ×</span>'+ri;
     h+='<div class="chk"><button class="box'+(on?' on':'')+'" data-act="'+(on?'untick':'tick')+'" data-ex="'+id+'" data-k="'+k+'" aria-label="Set '+k+'"><i>'+(on?'✓':'')+'</i></button><span class="chk-main" style="padding:10px 0"><b>Set '+k+(prId&&prId===id+'#'+k?' <span class="pill good" style="margin-left:6px;padding:2px 8px;font-size:12px">PR</span>':'')+'</b></span><span class="wtx">'+tx+'</span></div>';
   }
-  if(pre)h+='<div style="display:flex;gap:6px;padding:10px 0 12px;border-top:1px solid var(--line)"><button class="btn sm soft" data-act="set-add" data-ex="'+id+'" style="flex:1 1 auto;padding:0 6px;font-size:13px;white-space:nowrap">Add set</button><button class="btn sm soft" data-act="set-rm" data-ex="'+id+'" style="flex:1 1 auto;padding:0 6px;font-size:13px;white-space:nowrap">Remove set</button><button class="btn sm soft" data-act="ex-rm" data-ex="'+id+'" style="flex:1.4 1 auto;padding:0 6px;font-size:13px;white-space:nowrap">Remove exercise</button></div>';
+  if(pre&&!lock)h+='<div style="display:flex;gap:6px;padding:10px 0 12px;border-top:1px solid var(--line)"><button class="btn sm soft" data-act="set-add" data-ex="'+id+'" style="flex:1 1 auto;padding:0 6px;font-size:13px;white-space:nowrap">Add set</button><button class="btn sm soft" data-act="set-rm" data-ex="'+id+'" style="flex:1 1 auto;padding:0 6px;font-size:13px;white-space:nowrap">Remove set</button><button class="btn sm soft" data-act="ex-rm" data-ex="'+id+'" style="flex:1.4 1 auto;padding:0 6px;font-size:13px;white-space:nowrap">Remove exercise</button></div>';
   return h+'</div></details>';
 }
 function exRows(dl,id,base){const x=dl&&dl.xs&&+dl.xs[id];return x>0?x:base;}
@@ -1945,6 +1946,7 @@ function vNext(who,iso,dl,now){
   return h+'</div>';
 }
 function vLog(){
+  S.lock=false;
   S.logDate=today();
   S.who=me();
   const who=S.who,iso=S.logDate,c=CX(),dl=dayLog(who,iso,false)||{entries:[]};
@@ -1965,6 +1967,7 @@ function vLog(){
   }
   if(!r||r.kind!=='gym')return vNext(who,iso,null);
   if(!dl.entries.length&&!dl.xs&&!dl.xr&&!(S.started&&S.started[who+iso]))return vNext(who,iso,null,true);
+  S.lock=!S.editOn;
   const wo=buildWorkout(c,who,r);
   let tot=0,got=0;
   const gone=dl.xr||[];
@@ -1972,7 +1975,7 @@ function vLog(){
   wo.exercises.forEach(function(e){const n=setsDone(dl,e.ex.id),rows=Math.max(exRows(dl,e.ex.id,e.sets),n);tot+=rows;got+=Math.min(n,rows);});
   const pct=tot?Math.round(100*got/tot):0;
   h+='<div class="logprog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'"><div class="lp-bar"><i style="width:'+pct+'%"></i></div><b>'+pct+'%</b></div>';
-  h+='<div class="logwo"><h3>'+esc(presetName(c,r.type))+'</h3></div>';
+  h+='<div class="logwo" style="display:flex;align-items:center;justify-content:space-between;gap:8px"><h3>'+esc(presetName(c,r.type))+'</h3><span class="muted" style="display:flex;align-items:center;gap:10px;font-size:15px">Allow edits<button class="sw" data-act="edit-toggle" role="switch" aria-checked="'+(S.editOn?'true':'false')+'" aria-label="Allow edits"></button></span></div>';
   const anyOpen=wo.exercises.some(function(e){return ox[who+e.ex.id];});
   let first=true;
   wo.exercises.forEach(function(e){
@@ -2996,6 +2999,7 @@ const ACT={
     S.tab='week';S.weekOff=Math.round((parseISO(mondayISO(iso))-parseISO(mondayISO(today())))/(7*86400000));
     render();openRec(iso,me());
   },
+  'edit-toggle':function(){S.editOn=!S.editOn;render(true);},
   'log-start':function(){(S.started=S.started||{})[S.who+today()]=true;render(true);},
   'rec-log':function(el){
     const c=el.closest('.overlay')._ctx,q=recOf(c.iso,c.d.who),who=me(),t=today();
