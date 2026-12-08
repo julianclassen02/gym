@@ -1301,7 +1301,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.56';
+const APP_V='v8.57';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -2850,7 +2850,7 @@ function openDoneEdit(who,iso){
       for(let i=1;i<=10;i++)h+='<button data-act="rate" data-v="'+i+'" aria-pressed="'+(i===v0)+'">'+i+'</button>';
       return h+'</div><p class="rate-q">Minutes</p><div class="field"><input id="rt-min" class="inp" inputmode="numeric" aria-label="Minutes" value="'+(dl.min||'')+'"></div>';
     },
-    foot:function(){return '<button class="btn block" data-act="rate-save">Done</button>';}});
+    foot:function(){return '<button class="btn ghost" data-act="rate-remove">Remove session</button><button class="btn" data-act="rate-save">Done</button>';}});
   confetti(ov);
 }
 
@@ -3161,6 +3161,22 @@ const ACT={
       dayLog(who,iso,true).rate=c.v;
       ov.remove();changed();render(true);
     },true);
+  },
+  'rate-remove':function(el){
+    const ov=el.closest('.overlay'),c=ov._ctx;
+    confirmBox('Remove this session? Its sets, time and intensity are deleted from your log.','Remove',function(){
+      const who=c.who,iso=c.iso,d=dayLog(who,iso,false);
+      if(d){
+        d.del=d.del||{};
+        d.entries.forEach(function(e){d.del[e.id]=Date.now()+1;});
+        d.entries=[];
+        ['finished','wk','pid','min','rate','xs','xr','sw','sr','wt'].forEach(function(k){delete d[k];});
+        if(!Object.keys(d.del).length)delete d.del;
+        cleanLog(who,iso);
+      }
+      if(S.started)delete S.started[who+iso];
+      ov.remove();changed();render(true);
+    });
   },
   'start-preset':function(el){
     const who=S.who,iso=today();S.sched[iso]=S.sched[iso]||{};
