@@ -1301,7 +1301,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.57';
+const APP_V='v8.58';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -1811,7 +1811,7 @@ function vWeek(){
   const base=weekBase(),c=CX(),W=planWeek(S,c,base),t=today(),m=me();
   let h='<div class="stack">';
     if(false)h+='<div class="banner info"><b>No shifts yet.</b> Add your calendar link in Settings, or tap a name on any day to add them.</div>';
-  if(weighDue(m)&&S.profiles[m].cal)h+='<div class="banner info" style="position:relative;z-index:5"><b>Weekly weigh-in</b> is due. <button class="btn sm soft" data-act="weigh" style="margin-top:6px">Add weight</button></div>';
+  if(weighDue(m)&&S.profiles[m].cal&&lsGet('gym-weigh-x')!==today())h+='<div class="banner info" style="position:relative;z-index:5;text-align:center"><b>Weekly weigh-in</b> is due.<div style="display:flex;justify-content:center;gap:8px;margin-top:10px"><button class="btn sm" data-act="weigh">Add weight</button><button class="btn sm ghost" data-act="weigh-x">Dismiss</button></div></div>';
   const labelRange=fmtShort(base)+' – '+fmtShort(addDays(base,6));
   h+='<div class="stick" style="margin-left:-16px;margin-right:-16px;padding-left:16px;padding-right:16px"><div class="wknav"><button class="icon-btn" data-act="wk" data-d="-1" aria-label="Previous week"'+(S.weekOff<=wkMin()?' disabled style="opacity:.3"':'')+'>‹</button><button class="wk-mid" data-act="this-week"><b>'+labelRange+'</b><span>'+(S.weekOff===0?'This week':S.weekOff===1?'Next week':S.weekOff===-1?'Last week':(S.weekOff>0?S.weekOff+' weeks ahead':-S.weekOff+' weeks ago'))+'</span></button><button class="icon-btn" data-act="wk" data-d="1" aria-label="Next week">›</button></div></div>';
   W.plan.forEach(function(d){h+=dayCard(d,c);});
@@ -3013,6 +3013,7 @@ const ACT={
     (S.started=S.started||{})[who+t]=true;
     S.logDate=t;S.draft={ex:null,w:'',r:''};S.tab='log';$$('.overlay').forEach(function(o){o.remove();});render();},
   weigh:function(){openWeigh();},
+  'weigh-x':function(){lsSet('gym-weigh-x',today());render(true);},
   'save-weight':function(el){
     const v=num(S.wt);if(!(v>25&&v<250)){toast('Enter a weight in kg');return;}
     const who=el.closest('.overlay')?el.closest('.overlay')._ctx.who:S.who;
