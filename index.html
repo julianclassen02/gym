@@ -1129,11 +1129,14 @@ function planWeek(S,ctx,ws){
     }
     // what the person has changed by hand: which workout, and its time
     P.forEach(function(w){
-      const o=sc[d]&&sc[d][w],r=day[w];
+      let o=sc[d]&&sc[d][w];const r=day[w];
+      // plan-it-myself mode: every day stays a rest day until a session is added by hand
+      const man=!!(S.profiles&&S.profiles[w]&&S.profiles[w].manual)&&!(o&&o.preset);
+      if(man)o={preset:'__rest',auto:true};
       if(!o)return;
       if(o.preset==='__rest'){
         if(r.kind!=='rest'){
-          r.kind='rest';r.hard=false;r.hotel=false;r.blocked=[];r.why=['Rest day'];r.from=null;r.to=null;r.mins=0;r.together=false;
+          r.kind='rest';r.hard=false;r.hotel=false;if(!o.auto)r.blocked=[];r.why=['Rest day'];r.from=null;r.to=null;r.mins=0;r.together=false;
           const ow=otherOf(w),po=ow&&day[ow];if(po&&po.together){po.together=false;po.why=[];}
           day.together=false;
         }
@@ -1301,7 +1304,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.60';
+const APP_V='v8.61';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -2260,6 +2263,7 @@ function settingsBody(){
   h+='<div class="sect rows">';
   h+='<div class="srow" data-act="sync-now" role="button" tabindex="0"><span>Status</span><span class="syline-t '+hl+'"><i></i><span id="sy-status">'+esc(syLabel())+'</span></span></div>';
   h+='<div class="srow synrow"><input id="ics-link" class="inp" placeholder="Enter calendar link" aria-label="Calendar link" autocapitalize="off" autocorrect="off"><button class="btn sm" data-act="ics-save">Import</button>'+((w==='julian'||w==='viv')?'<button class="btn sm soft" data-act="shifts-open">View</button>':'')+'</div>';
+  h+='<div class="srow"><span>Recommend sessions</span><button class="sw" data-act="plan-auto" role="switch" aria-checked="'+(!p.manual)+'" aria-label="Recommend sessions"></button></div>';
   if(w==='julian'||w==='viv')h+='<div class="srow"><span>Reminders</span><button class="sw" data-act="push-toggle" role="switch" aria-checked="'+pushOn()+'" aria-label="Reminders"></button></div>';
   if(PEOPLE.length>1)h+='<div class="srow"><span>Switch user</span>'+seg('me',PEOPLE.map(function(x){return [x,PN[x]];}),me(),'roomy','segme')+'</div>';
   if(PEOPLE.length>1)h+='<div class="srow"><span>Household code</span>'+(OB.showHC?'<span data-act="acct-copy" role="button" tabindex="0">'+esc(SY.acct.code)+'</span>':'')+'<button class="btn sm soft" data-act="hc-toggle">'+(OB.showHC?'Hide':'Show')+'</button></div>';
@@ -3012,6 +3016,12 @@ const ACT={
     }
     (S.started=S.started||{})[who+t]=true;
     S.logDate=t;S.draft={ex:null,w:'',r:''};S.tab='log';$$('.overlay').forEach(function(o){o.remove();});render();},
+  'plan-auto':function(el){
+    const p=S.profiles[me()];if(!p)return;
+    if(p.manual)delete p.manual;else p.manual=true;
+    el.setAttribute('aria-checked',String(!p.manual));
+    changed();render(true);
+  },
   weigh:function(){openWeigh();},
   'weigh-x':function(){lsSet('gym-weigh-x',today());render(true);},
   'save-weight':function(el){
