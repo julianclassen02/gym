@@ -1304,7 +1304,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.65';
+const APP_V='v8.66';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -2292,10 +2292,6 @@ function settingsBody(){
   h+='<div class="srow synrow"><input id="ics-link" class="inp" placeholder="Enter calendar link" aria-label="Calendar link" autocapitalize="off" autocorrect="off"><button class="btn sm" data-act="ics-save">Import</button>'+((w==='julian'||w==='viv')?'<button class="btn sm soft" data-act="shifts-open">View</button>':'')+'</div>';
   h+='<div class="srow"><span>Recommend sessions</span><button class="sw" data-act="plan-auto" role="switch" aria-checked="'+(!p.manual)+'" aria-label="Recommend sessions"></button></div>';
   if(w==='julian'||w==='viv')h+='<div class="srow"><span>Send reminders</span><button class="sw" data-act="push-toggle" role="switch" aria-checked="'+pushOn()+'" aria-label="Send reminders"></button></div>';
-  if(w==='julian'||w==='viv'){
-    const rm=function(key,label,on){return '<div class="srow" style="padding-left:14px"><span class="muted">'+label+'</span><button class="sw" data-act="rem-toggle" data-key="'+key+'" role="switch" aria-checked="'+on+'" aria-label="'+label+'"></button></div>';};
-    h+=rm('remWorkout','Workout start',p.remWorkout!==false)+rm('remWeigh','Weigh-in',p.remWeigh!==false)+rm('creatine','Creatine',!!p.creatine);
-  }
   if(PEOPLE.length>1)h+='<div class="srow"><span>Switch user</span>'+seg('me',PEOPLE.map(function(x){return [x,PN[x]];}),me(),'roomy','segme')+'</div>';
   if(PEOPLE.length>1)h+='<div class="srow"><span>Household code</span>'+(OB.showHC?'<span data-act="acct-copy" role="button" tabindex="0">'+esc(SY.acct.code)+'</span>':'')+'<button class="btn sm soft" data-act="hc-toggle">'+(OB.showHC?'Hide':'Show')+'</button></div>';
   h+='</div>';
@@ -3079,13 +3075,6 @@ const ACT={
     }
     (S.started=S.started||{})[who+t]=true;
     S.logDate=t;S.draft={ex:null,w:'',r:''};S.tab='log';$$('.overlay').forEach(function(o){o.remove();});render();},
-  'rem-toggle':function(el){
-    const p=S.profiles[me()],k=el.dataset.key;if(!p)return;
-    const on=k==='creatine'?!!p.creatine:p[k]!==false;
-    if(k==='creatine')p.creatine=!on;else if(on)p[k]=false;else delete p[k];
-    el.setAttribute('aria-checked',String(!on));
-    changed();
-  },
   'plan-auto':function(el){
     const p=S.profiles[me()];if(!p)return;
     if(p.manual)delete p.manual;else p.manual=true;

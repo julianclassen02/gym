@@ -1,7 +1,6 @@
 // Gym accounts: phone reminders for every home. Runs every 5 minutes (pg_cron). At most once a day each:
-//  - "Start logging" 5 minutes before a planned gym session or run
 //  - a weigh-in nudge at the time the app works out from the shifts, until a weight is logged that day
-//  - an evening creatine reminder, only for people who turned creatine on
+//  - an evening creatine reminder, Julian only
 // Each push goes only to that person's own phones (gym2_push.slot). Reads the plan the app saves ("link").
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -9,7 +8,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 webpush.setVapidDetails(Deno.env.get("VAPID_SUBJECT") || "mailto:gym@example.com", Deno.env.get("VAPID_PUBLIC")!, Deno.env.get("VAPID_PRIVATE")!);
 
-const LEAD = 5, WORKOUT_WINDOW = 25, WEIGH_AT = 9 * 60, WEIGH_WINDOW = 120;
+const WEIGH_AT = 9 * 60, WEIGH_WINDOW = 120;
 const CREATINE_AT = 22 * 60 + 30, CREATINE_LATEST = 23 * 60 + 30, CREATINE_WINDOW = 120;
 function londonNow(d: Date) {
   const p: Record<string, string> = {};
@@ -24,27 +23,15 @@ function decide(by: Record<string, any>, people: string[], now: { iso: string; m
   const out: any[] = [];
   people.forEach((who) => {
     const link = by.link && by.link.people && by.link.people[who];
-    // deno-lint-ignore no-explicit-any
-    const day = link && (link.next7 || []).find((d: any) => d.date === now.iso && (d.kind === "gym" || d.kind === "run") && d.from != null);
-    const prof = by["p:" + who] || {};
-    const log = by["l:" + who + ":" + now.iso];
-    const logged = log && (log.finished || (log.entries && log.entries.length));
-    if (day && !logged && prof.remWorkout !== false) {
-      const at = day.from - LEAD;
-      if (now.min >= at && now.min < at + WORKOUT_WINDOW && now.min < day.from + 60) {
-        const gym = day.kind === "gym";
-        out.push({ who, kind: "workout", title: (gym ? "Gym" : "Run") + " at " + hm(day.from), body: gym ? (day.name || "Workout") + ". Tap to start logging." : "Easy run. Tap when you're done.", url: "./#log", tag: "gym-workout" });
-      }
-    }
     const w = by["w:" + who] || {};
     // deno-lint-ignore no-explicit-any
     const today = link && (link.next7 || []).find((d: any) => d.date === now.iso);
     const at = today && typeof today.wake === "number" ? today.wake : WEIGH_AT;
-    if (prof.remWeigh !== false && !(w[now.iso] > 0) && at >= 0 && now.min >= at && now.min < at + WEIGH_WINDOW) {
+    if (!(w[now.iso] > 0) && at >= 0 && now.min >= at && now.min < at + WEIGH_WINDOW) {
       out.push({ who, kind: "weigh", title: "Weigh-in", body: "Time for your weekly weigh-in.", url: "./#weigh", tag: "gym-weigh" });
     }
-    const creatine = prof.creatine != null ? !!prof.creatine : who === "julian";
-    if (creatine && !(today && today.kind === "away")) {
+    // creatine: Julian only
+    if (who === "julian" && !(today && today.kind === "away")) {
       let cat = CREATINE_AT;
       if (today && today.kind === "gym" && today.from != null) {
         const end = today.from + (+today.mins || 60) + 30;
@@ -88,8 +75,6 @@ Deno.serve(async (req) => {
       };
       const sendWeigh = async (who: string) => {
         if (await weighed(who)) return 0;
-        const pr = await sb.from("gym2_docs").select("data").eq("home_id", home).eq("k", "p:" + who).maybeSingle();
-        if (pr.data && pr.data.data && pr.data.data.remWeigh === false) return 0;
         if (!(await claim(home, who, "weigh"))) return 0;
         return await pushTo(mine.filter((s) => s.slot === who), { title: "Weigh-in", body: "Good morning. Time to weigh in.", url: "./#weigh", tag: "gym-weigh" });
       };
