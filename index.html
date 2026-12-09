@@ -1304,7 +1304,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.63';
+const APP_V='v8.64';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -2016,7 +2016,7 @@ function lineChart(pts,o){
   const path=function(a){return a.map(function(p,i){return (i?'L':'M')+X(parseISO(p.iso).getTime()).toFixed(1)+' '+Y(p.v).toFixed(1);}).join(' ');};
   if(o.trend&&o.trend.length>1)s+='<path d="'+path(o.trend)+'" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="4 4"/>';
   if(pts.length>1)s+='<path d="'+path(pts)+'" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>';
-  pts.forEach(function(p){s+='<circle cx="'+X(parseISO(p.iso).getTime()).toFixed(1)+'" cy="'+Y(p.v).toFixed(1)+'" r="'+(p.def?6:p.start?4.5:3.5)+'" fill="'+(p.start?'var(--card)':'var(--accent)')+'" stroke="'+(p.def?'var(--muted)':'var(--accent)')+'" stroke-width="2"'+(p.def?' stroke-dasharray="2.5 2.5"':'')+'/>';});
+  pts.forEach(function(p){s+='<circle cx="'+X(parseISO(p.iso).getTime()).toFixed(1)+'" cy="'+Y(p.v).toFixed(1)+'" r="'+(p.def?6:p.start?4.5:(o.r||3.5))+'" fill="'+(p.start?'var(--card)':'var(--accent)')+'" stroke="'+(p.def?'var(--muted)':'var(--accent)')+'" stroke-width="2"'+(p.def?' stroke-dasharray="2.5 2.5"':'')+'/>';});
   s+='<text x="'+L+'" y="'+(H-5)+'">'+fmtShort(all.slice().sort(function(a,b){return a.iso<b.iso?-1:1;})[0].iso)+'</text><text x="'+(W-R)+'" y="'+(H-5)+'" text-anchor="end">'+fmtShort(all.slice().sort(function(a,b){return a.iso<b.iso?1:-1;})[0].iso)+'</text></svg>';
   return s;
 }
@@ -2237,7 +2237,7 @@ function pWeight(who,c){
   if(!tr)return h;
   const ser=tr.series;
   const g=goalFor(who),when=reachText(who,tr),pw=tr.perWeek==null?'–':(tr.perWeek>0?'+':'')+tr.perWeek;
-  h+='<div class="card stack">'+lineChart(weightDots(ser,S.range||'max'),{label:'Body weight',goal:g,fmt:function(v){return v.toFixed(1);}})+rangeBar()
+  h+='<div class="card stack">'+(function(){const dots=weightDots(ser,S.range||'max'),rg=S.range||'max';return lineChart(dots,{r:rg==='12'?2.5:rg==='6'?3:rg==='max'&&dots.length>9?2.5:3.5,label:'Body weight',goal:g,fmt:function(v){return v.toFixed(1);}});})()+rangeBar()
     +'<div class="kpis kw"><div class="kpi"><b>'+pw+'</b><span>kg / week</span></div>'+(g?'<div class="kpi"><b>'+g+'</b><span>goal (kg)</span></div><div class="kpi"><b'+(when.charAt(0)==='~'?' class="est"':'')+'>'+when+'</b><span>est. reach</span></div>':'')+'</div></div>';
   return h;
 }
