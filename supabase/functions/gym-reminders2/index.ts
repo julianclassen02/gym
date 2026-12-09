@@ -26,9 +26,10 @@ function decide(by: Record<string, any>, people: string[], now: { iso: string; m
     const link = by.link && by.link.people && by.link.people[who];
     // deno-lint-ignore no-explicit-any
     const day = link && (link.next7 || []).find((d: any) => d.date === now.iso && (d.kind === "gym" || d.kind === "run") && d.from != null);
+    const prof = by["p:" + who] || {};
     const log = by["l:" + who + ":" + now.iso];
     const logged = log && (log.finished || (log.entries && log.entries.length));
-    if (day && !logged) {
+    if (day && !logged && prof.remWorkout !== false) {
       const at = day.from - LEAD;
       if (now.min >= at && now.min < at + WORKOUT_WINDOW && now.min < day.from + 60) {
         const gym = day.kind === "gym";
@@ -39,10 +40,9 @@ function decide(by: Record<string, any>, people: string[], now: { iso: string; m
     // deno-lint-ignore no-explicit-any
     const today = link && (link.next7 || []).find((d: any) => d.date === now.iso);
     const at = today && typeof today.wake === "number" ? today.wake : WEIGH_AT;
-    if (!(w[now.iso] > 0) && at >= 0 && now.min >= at && now.min < at + WEIGH_WINDOW) {
+    if (prof.remWeigh !== false && !(w[now.iso] > 0) && at >= 0 && now.min >= at && now.min < at + WEIGH_WINDOW) {
       out.push({ who, kind: "weigh", title: "Weigh-in", body: "Time for your weekly weigh-in.", url: "./#weigh", tag: "gym-weigh" });
     }
-    const prof = by["p:" + who] || {};
     const creatine = prof.creatine != null ? !!prof.creatine : who === "julian";
     if (creatine && !(today && today.kind === "away")) {
       let cat = CREATINE_AT;
@@ -88,6 +88,8 @@ Deno.serve(async (req) => {
       };
       const sendWeigh = async (who: string) => {
         if (await weighed(who)) return 0;
+        const pr = await sb.from("gym2_docs").select("data").eq("home_id", home).eq("k", "p:" + who).maybeSingle();
+        if (pr.data && pr.data.data && pr.data.data.remWeigh === false) return 0;
         if (!(await claim(home, who, "weigh"))) return 0;
         return await pushTo(mine.filter((s) => s.slot === who), { title: "Weigh-in", body: "Good morning. Time to weigh in.", url: "./#weigh", tag: "gym-weigh" });
       };
