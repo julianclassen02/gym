@@ -425,7 +425,7 @@ div.who{opacity:.72}
 .vc-photo{position:relative;height:250px;margin:calc(env(safe-area-inset-top) + 10px) 10px 0;overflow:hidden}
 .vc-photo img{width:100%;height:100%;object-fit:cover;object-position:60% 40%;display:block;filter:saturate(.92) contrast(1.03)}
 .vc-fade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(36,29,27,.1) 35%,#241d1b 100%)}
-.vc-gv{position:absolute;left:22px;bottom:30px;font:500 12px/1 'Helvetica Neue',Arial,sans-serif;letter-spacing:.34em;color:var(--g1)}
+.vc-gv{position:absolute;left:0;right:0;text-align:center;bottom:30px;font:500 12px/1 'Helvetica Neue',Arial,sans-serif;letter-spacing:.34em;color:var(--g1)}
 .vc-corner{position:absolute;top:6px;right:6px;width:110px;height:92px;opacity:.9}
 .vc-hx{fill:none;stroke:var(--g2);stroke-opacity:.65;stroke-width:1}
 .vc-body{position:relative;padding:4px 32px 18px;display:flex;flex-direction:column;align-items:center;text-align:center}
@@ -442,9 +442,9 @@ div.who{opacity:.72}
 .vc-guest{margin-top:2px}
 .vc-honey{width:150px;height:auto;margin:18px 0 6px}
 .vc-honey .vc-c{stroke:var(--g1);stroke-opacity:.9;animation:vcPulse 3s ease-in-out infinite}
-.vc-60{font:500 30px Georgia,serif;fill:var(--g1)}
+.vc-60{font:500 23px Georgia,serif;fill:var(--g1)}
 .vch h1,.vch .vc-to,.vch .vc-oks{font-family:'Cormorant Garamond','Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif;letter-spacing:0}
-.vc-min{font:500 6.5px 'Helvetica Neue',Arial,sans-serif;letter-spacing:.22em;fill:var(--g2)}
+.vc-min{font:500 5.2px 'Helvetica Neue',Arial,sans-serif;letter-spacing:.14em;fill:var(--g2)}
 .vc-pick{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px;text-align:left}
 .vc-f{display:flex;flex-direction:column;gap:6px;position:relative}
 .vc-f.wide{grid-column:1/-1}
@@ -1361,7 +1361,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.68';
+const APP_V='v8.69';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -3620,7 +3620,7 @@ function vchHoney(){
   const r=26,w=r*Math.sqrt(3),cx=84,cy=82,pos=[[0,0],[w,0],[-w,0],[w/2,r*1.5],[-w/2,r*1.5],[w/2,-r*1.5],[-w/2,-r*1.5]];
   let s='<svg class="vc-honey" viewBox="0 0 168 164" aria-hidden="true"><defs><linearGradient id="vg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f1d98c" stop-opacity=".34"/><stop offset="1" stop-color="#b98c3c" stop-opacity=".12"/></linearGradient></defs>';
   pos.forEach(function(p,i){s+=vchHex(cx+p[0],cy+p[1],r-1.5,i?'vc-hx':'vc-hx vc-c',i?'':'url(#vg)');});
-  return s+'<text x="84" y="80" text-anchor="middle" class="vc-60">60</text><text x="84" y="94" text-anchor="middle" class="vc-min">MINUTES</text></svg>';
+  return s+'<text x="84" y="82" text-anchor="middle" class="vc-60">60</text><text x="84" y="93" text-anchor="middle" class="vc-min">MINUTES</text></svg>';
 }
 function vchCorner(){
   const r=22,w=r*Math.sqrt(3);
@@ -3641,9 +3641,9 @@ function openVoucher(){
       +'<div class="vc-body">'
       +'<div class="vc-kick">NAYA THAI SPA &middot; OXFORD</div>'
       +'<h1 class="vc-h">Gold Collagen<br>Peptide Facial</h1>'
-      +'<p class="vc-sub">Sixty minutes of golden calm</p>'
+      +'<p class="vc-sub">Sixty minute treatment</p>'
       +'<div class="vc-rule"><i></i><b><u></u><u class="on"></u><u></u></b><i></i></div>'
-      +'<div class="vc-kick">PRESENTED TO</div><div class="vc-to">Viv</div>'
+      +'<div class="vc-kick">FOR</div><div class="vc-to">Viv</div>'
       +'<p class="vc-sub vc-guest">&amp; a guest of your choice</p>'
       +vchHoney()
       +(done
@@ -3653,7 +3653,6 @@ function openVoucher(){
           +'<label class="vc-f'+(st.t?' set':'')+'"><span>Time</span><input type="time" data-v="t" step="900" value="'+esc(st.t||'')+'"></label>'
           +'<label class="vc-f wide'+(st.g?' set':'')+'"><span>Bring a guest</span><select data-v="g"><option value="" disabled'+(st.g?'':' selected')+'>Choose</option><option value="Julian"'+(st.g==='Julian'?' selected':'')+'>Julian</option><option value="Mayhem"'+(st.g==='Mayhem'?' selected':'')+'>Mayhem</option></select></label>'
           +'</div><div class="vc-acts'+(all?' ready':'')+'"><button class="vc-btn" data-v="accept"'+(all?'':' disabled')+'>Accept</button><button class="vc-btn" data-v="accept"'+(all?'':' disabled')+'>Accept</button></div>')
-      +'<div class="vc-fine"><span>Valid until 01.01.2036</span><span>Book treatment on the gym app</span></div>'
       +'</div></div></div>';
     if(done)confetti(ov,['#f1d98c','#d9b45f','#b98c3c','#fff3c9','#d9b45f']);
   }
@@ -3667,7 +3666,7 @@ function openVoucher(){
     if(b.dataset.v==='accept'&&st.d&&st.t&&st.g){st.ok=true;lsSet('gym-voucher',JSON.stringify(st));paint();}
     else if(b.dataset.v==='change'){st.ok=false;lsSet('gym-voucher',JSON.stringify(st));paint();}
   });
-  layer.appendChild(ov);paint();
+  layer.appendChild(ov);paint();confetti(ov,['#f1d98c','#d9b45f','#b98c3c','#fff3c9','#d9b45f']);
 }
 
 
