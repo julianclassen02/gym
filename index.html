@@ -1361,7 +1361,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.69';
+const APP_V='v8.70';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -3629,12 +3629,13 @@ function vchCorner(){
 }
 function vchGet(){try{return JSON.parse(lsGet('gym-voucher')||'{}')||{};}catch(e){return {};}}
 function vchNice(iso){const d=new Date(iso+'T12:00:00');return d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});}
+const GOLD=['#f1d98c','#d9b45f','#b98c3c','#fff3c9','#d9b45f'];
 function openVoucher(){
   const ov=document.createElement('div');ov.className='overlay vchov';
   let st=vchGet();
   const tIso=today();
   function paint(){
-    const done=!!(st.ok&&st.d&&st.t&&st.g),all=!!(st.d&&st.t&&st.g);
+    const done=false,all=!!(st.d&&st.t&&st.g);
     ov.innerHTML='<div class="vch" role="dialog" aria-modal="true" aria-label="Gift voucher"><div class="vc-card">'
       +'<button class="vc-x" data-act="close" aria-label="Close">&times;</button>'
       +'<div class="vc-photo"><img src="'+VCH_IMG+'" alt=""><div class="vc-fade"></div>'+vchCorner()+'<span class="vc-gv">GIFT VOUCHER</span></div>'
@@ -3654,7 +3655,6 @@ function openVoucher(){
           +'<label class="vc-f wide'+(st.g?' set':'')+'"><span>Bring a guest</span><select data-v="g"><option value="" disabled'+(st.g?'':' selected')+'>Choose</option><option value="Julian"'+(st.g==='Julian'?' selected':'')+'>Julian</option><option value="Mayhem"'+(st.g==='Mayhem'?' selected':'')+'>Mayhem</option></select></label>'
           +'</div><div class="vc-acts'+(all?' ready':'')+'"><button class="vc-btn" data-v="accept"'+(all?'':' disabled')+'>Accept</button><button class="vc-btn" data-v="accept"'+(all?'':' disabled')+'>Accept</button></div>')
       +'</div></div></div>';
-    if(done)confetti(ov,['#f1d98c','#d9b45f','#b98c3c','#fff3c9','#d9b45f']);
   }
   ov.addEventListener('change',function(e){
     const k=e.target.dataset&&e.target.dataset.v;if(!k||'dtg'.indexOf(k)<0)return;
@@ -3663,10 +3663,9 @@ function openVoucher(){
   });
   ov.addEventListener('click',function(e){
     const b=e.target.closest&&e.target.closest('[data-v]');if(!b)return;
-    if(b.dataset.v==='accept'&&st.d&&st.t&&st.g){st.ok=true;lsSet('gym-voucher',JSON.stringify(st));paint();}
-    else if(b.dataset.v==='change'){st.ok=false;lsSet('gym-voucher',JSON.stringify(st));paint();}
+    if(b.dataset.v==='accept'&&st.d&&st.t&&st.g)confetti(ov,GOLD);
   });
-  layer.appendChild(ov);paint();confetti(ov,['#f1d98c','#d9b45f','#b98c3c','#fff3c9','#d9b45f']);
+  layer.appendChild(ov);paint();confetti(ov,GOLD);
 }
 
 
