@@ -1361,7 +1361,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.71';
+const APP_V='v8.72';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -1995,7 +1995,7 @@ function vNext(who,iso,dl,now){
   }
   let nx=nextWorkout(who,iso);
   if(now){const q=recOf(iso,who);nx={iso:iso,r:q.r,c:q.cx};}
-  if(!nx)return h+'<div class="card nextwo"><div class="nw-t">No workouts planned</div></div></div>';
+  if(!nx)return h+'<div class="card nextwo"><div class="nw-t">No workout planned</div></div></div>';
   const n=daysBetween(iso,nx.iso),r=nx.r,wo=buildWorkout(nx.c,who,r);
   const when=now?'today':n===1?'tomorrow':'in '+n+' days',t=r.from!=null?hm(r.from)+'–'+hm(r.to):'';
   h+='<div class="card nextwo"><div class="nw-k">Next workout</div><div class="nw-t">'+when+'</div>'
