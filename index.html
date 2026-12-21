@@ -415,6 +415,7 @@ div.who{opacity:.72}
 .logprog::before{content:'';position:absolute;left:-16px;right:-16px;bottom:100%;height:24px;background:var(--paper)}
 .logprog::before{background:radial-gradient(120% 46% at 50% -8%,var(--glow),transparent 70%) fixed,var(--paper)}
 :root[data-me="viv"] .logprog::before{background:radial-gradient(120% 46% at 50% -8%,rgba(207,138,147,.28),transparent 70%) fixed,var(--paper)}
+.vtag{text-align:center;font-size:11px;letter-spacing:.02em;color:var(--muted);opacity:.5;margin:0}
 
 </style>
 </head>
@@ -1304,7 +1305,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.73';
+const APP_V='v8.74';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -1723,7 +1724,7 @@ const layer=document.getElementById('layer');
 let toastT=null;
 function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(function(){t.hidden=true;},3000);}
 function who2cls(w){return PEOPLE.indexOf(w)%2===0?'j':'v';}
-function verTag(){return '<p class="small muted" style="text-align:center;margin:24px 0 8px">App version '+APP_V+'</p>';}
+function verTag(){return '<p class="vtag" style="margin:24px 0 8px">App version '+APP_V+'</p>';}
 function pill(t,c){return '<span class="pill '+(c||'')+'">'+esc(t)+'</span>';}
 function seg(path,opts,cur,cls,act){return '<div class="seg '+(cls||'')+'" role="group">'+opts.map(function(o){return '<button data-act="'+(act||'segset')+'" data-path="'+path+'" data-val="'+o[0]+'" aria-pressed="'+(String(cur)===String(o[0]))+'">'+o[1]+'</button>';}).join('')+'</div>';}
 function whoChips(cur,act,withBoth){
@@ -2296,7 +2297,7 @@ function settingsBody(){
   h+='</div>';
   if(w!=='julian'&&w!=='viv')h+='<div class="sect rows"><div class="srow"><span>Colour</span>'+themeSeg()+'</div></div>';
   h+='<button class="btn block soft" data-act="acct-out">Sign out</button>';
-  h+='<p class="small muted" style="text-align:center">App version '+APP_V+'</p>';
+  h+='<p class="vtag">App version '+APP_V+'</p>';
   return '<div class="stack">'+h+'</div>';
 }
 
