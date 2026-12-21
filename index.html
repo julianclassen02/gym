@@ -1361,7 +1361,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return f
 function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
-const APP_V='v8.70';
+const APP_V='v8.71';
 const S={
   shifts:{},settings:mergeShared(null),
   profiles:{},plans:{},kit:defKit(),custom:{},sched:{},presets:{},ideas:{},
@@ -1890,7 +1890,6 @@ function dayCard(d,c){
     const mine=w===me();
     h+='<'+(mine?'button data-act="rec" data-iso="'+iso+'" data-who="'+w+'"':'div')+' class="rec '+who2cls(w)+(mine?'':' ro')+(quiet?' quiet':'')+(done?' done':'')+'"><span class="ic">'+x.ic+'</span><span class="tx"><b>'+PN[w]+' · '+esc(x.title)+'</b><span>'+esc(x.sub)+'</span></span><span class="tg">'+(done?pill('Logged ✓','good'):x.tag)+'</span></'+(mine?'button':'div')+'>';
   });
-  if(d.couldJoin)h+='<div class="note">Both free ('+hm(d.mutual.from)+'–'+hm(d.mutual.to)+'). '+PN[d.couldJoin]+' could join, optional.</div>';
   h+='</div>';
   return h;
 }
